@@ -36,7 +36,7 @@ function verdict(sets: WorkSet[], prev: WorkSet[], timed?: boolean): { text: str
 }
 
 export function LogScreen({ exerciseId, date, onBack }: { exerciseId: string; date: string; onBack: () => void }) {
-  const { exerciseById, historyOf, saveSets, deleteSession, notes, setNote } = useStore();
+  const { exerciseById, historyOf, saveSets, deleteSession, notes, setNote, settings: appSettings } = useStore();
   const rest = useRest();
   const insets = useSafeAreaInsets();
   const ex = exerciseById(exerciseId);
@@ -102,7 +102,8 @@ export function LogScreen({ exerciseId, date, onBack }: { exerciseId: string; da
   const current = sel >= 0 ? sets[sel] : undefined;
   const v = verdict(sets, prevSets, ex.timed);
   const sug = prevWork.length ? suggestNext(prevSets, ex.timed, equipOf(ex.id) === 'dumbbell') : null;
-  const plates = current && current.weight > 20 && !current.warm ? platesPerSide(current.weight) : null;
+  const barKg = appSettings.barKg ?? 20;
+  const plates = current && current.weight > barKg && !current.warm ? platesPerSide(current.weight, barKg) : null;
 
   // для вправ з власною вагою без обтяження стежимо за повторами
   const useReps = past.concat(todaySession ? [todaySession] : []).every((h) => topWeight(h.sets) === 0);

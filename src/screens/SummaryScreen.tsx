@@ -7,9 +7,10 @@ import { SetsDelta } from '../components/WorkoutParts';
 import { dayTemplates, extraLabel, templateById } from '../data/templates';
 import { useStore, workoutMs } from '../store';
 import { cardioLine } from '../components/Cardio';
+import { MascotBadge } from '../components/Achievements';
 import { alpha, colors, fonts, mix, radius } from '../theme';
 import {
-  best1RM, fmtDuration, fmtInt, fmtNum, fmtSets, formatDay, formatDayLong, markPRs, toDateKey, topWeight, volume, workSets,
+  best1RM, fmtDuration, fmtInt, fmtNum, fmtSets, formatDay, formatDayLong, liftLike, markPRs, toDateKey, topWeight, volume, workSets,
   cmpProgress,
 } from '../utils';
 import { fmtW, toV, tr } from '../i18n';
@@ -34,6 +35,9 @@ export function SummaryScreen({
   const workout = workoutOn(date);
   const t = templateById(workout?.typeId ?? 'free');
   const done = sessionsOn(date);
+  const allS = useStore().sessions;
+  const ordinal = done.length ? new Set(allS.filter((s) => s.date <= date).map((s) => s.date)).size : 0;
+  const milestone = [1, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000].includes(ordinal);
   const setsCount = done.reduce((n, s) => n + workSets(s.sets).length, 0);
   const vol = done.reduce((n, s) => n + volume(s.sets), 0);
   const prevW = workouts.find((w) => w.typeId === t.id && w.date < date);
@@ -76,7 +80,8 @@ export function SummaryScreen({
     }
   };
 
-  const shareImg = async () => {
+  const like = liftLike(vol);
+  const shareImg = async (transparent = false) => {
     try {
       const c = await drawWorkoutCard({
         kicker: t.id === 'free' ? t.name : t.short,
@@ -88,8 +93,10 @@ export function SummaryScreen({
         kg: vol,
         records: records.length,
         items: items.filter((x) => x.ex).map((x) => ({ name: x.ex!.name, sets: fmtSets(x.s.sets, x.ex!.timed), pr: x.pr })),
+        like,
+        transparent,
       });
-      const r = await shareCanvas(c, `nextset-${date}.png`);
+      const r = await shareCanvas(c, `nextset-${date}${transparent ? '-story' : ''}.png`);
       setShareMsg(r === 'saved' ? tr("Картинку збережено в «Завантаження».") : r === 'failed' ? tr("Не вийшло створити картинку.") : null);
     } catch {
       setShareMsg(tr("Не вийшло створити картинку."));
@@ -109,12 +116,27 @@ export function SummaryScreen({
             <Big value={String(setsCount)} label={tr("підходів")} />
             <Big value={fmtInt(toV(vol))} label={tr("кг об'єму")} />
           </View>
+          {like ? <Text style={[st.delta, { color: colors.ink }]}>{like}.</Text> : null}
           {volDelta !== null && (
             <Text style={[st.delta, { color: volDelta >= 0 ? colors.up : colors.down }]}>
               {volDelta >= 0 ? '▲' : '▼'} {Math.abs(volDelta)}{partial ? tr("% об'єму в тих самих вправах, що й {0}", formatDay(prevW!.date)) : <>{tr("% об'єму до минулого разу (")}{formatDay(prevW!.date)})</>}
             </Text>
           )}
         </View>
+
+        {ordinal > 0 ? (
+          milestone ? (
+            <View style={st.mile}>
+              <MascotBadge size={64} onPress={() => {}} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={st.mileBig}>{tr("Тренування № {0}", ordinal)}</Text>
+                <Text style={st.meta}>{ordinal === 1 ? tr("Перше записане. Найважче вже позаду: ти почав.") : tr("Кругла цифра. Качок пишається, і є чим.")}</Text>
+              </View>
+            </View>
+          ) : (
+            <Text style={st.ordinal}>{tr("Тренування № {0}", ordinal)}</Text>
+          )
+        ) : null}
 
         {cardio.length > 0 && (
           <>
@@ -176,7 +198,10 @@ export function SummaryScreen({
 
         <View style={st.actions}>
           {Platform.OS === 'web' && items.length > 0 ? (
-            <Button icon="upload" label={tr("Поділитись картинкою")} color={t.color} onPress={shareImg} style={{ height: 48 }} />
+            <>
+              <Button icon="upload" label={tr("Поділитись картинкою")} color={t.color} onPress={() => shareImg(false)} style={{ height: 48 }} />
+              <Button kind="ghost" icon="upload" label={tr("Прозора, щоб накласти на своє фото")} onPress={() => shareImg(true)} style={{ height: 48 }} />
+            </>
           ) : null}
           {shareMsg ? <Text style={st.shareMsg}>{shareMsg}</Text> : null}
           <Button kind="ghost" icon={copied ? 'check' : 'copy'} label={copied ? tr("Скопійовано") : tr("Скопіювати підсумок")} onPress={copy} style={{ height: 48 }} />
@@ -219,6 +244,9 @@ function Big({ value, label }: { value: string; label: string }) {
 }
 
 const st = StyleSheet.create({
+  mile: { flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 16, marginTop: 14, padding: 16, borderRadius: 20, backgroundColor: alpha(colors.accent, 0.1), borderWidth: 1, borderColor: alpha(colors.accent, 0.4) },
+  mileBig: { color: colors.ink, fontFamily: fonts.display, fontSize: 24, textTransform: 'uppercase' },
+  ordinal: { color: colors.faint, fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 12 },
   hero: { marginHorizontal: 16, marginTop: 6, padding: 22, borderRadius: 26, borderWidth: 1 },
   kicker: { fontSize: 14, fontWeight: '700' },
   title: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 27, letterSpacing: 0.3, lineHeight: 30, marginTop: 4 },

@@ -1,13 +1,13 @@
 // «Прогрес»: рівень сили в головних вправах відносно ваги тіла і звіт тижня з архівом
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from './Icon';
-import { Segmented, Tap } from './ui';
+import { Button, Chip, Segmented, Tap } from './ui';
 import { cardioMinutes } from './Cardio';
 import { useStore } from '../store';
 import { colors, fonts } from '../theme';
-import { addDays, best1RM, bestReps, computePRs, formatDay, toDateKey, volume, weekStart, workSets } from '../utils';
-import { fmtW, isLb, num, toT, tr, wUnit } from '../i18n';
+import { addDays, best1RM, bestReps, computePRs, formatDay, parseNum, relativeDay, toDateKey, volume, weekStart, workSets } from '../utils';
+import { fmtW, isIn, isLb, num, toT, tr, wUnit } from '../i18n';
 
 const LEVELS = ["Початківець", "Новачок", "Середній", "Просунутий", "Еліта"];
 
@@ -163,6 +163,91 @@ export function WeekReport({ style }: { style?: any }) {
   );
 }
 
+const PARTS: { id: string; name: string }[] = [
+  { id: 'waist', name: "Талія" },
+  { id: 'chest', name: "Груди" },
+  { id: 'arm', name: "Біцепс" },
+  { id: 'shoulders', name: "Плечі" },
+  { id: 'hips', name: "Сідниці" },
+  { id: 'thigh', name: "Стегно" },
+  { id: 'calf', name: "Литка" },
+  { id: 'neck', name: "Шия" },
+];
+const IN = 2.54;
+
+/** Заміри тіла: вибираєш частину, вписуєш сьогоднішнє число, бачиш зміну від першого заміру */
+export function MeasuresCard({ style }: { style?: any }) {
+  const { measures, setMeasure } = useStore();
+  const [part, setPart] = useState('waist');
+  const [text, setText] = useState('');
+  const today = toDateKey();
+  const unit = isIn() ? 'in' : tr("см");
+  const show = (cm: number) => num(Math.round((isIn() ? cm / IN : cm) * 10) / 10);
+  const list = measures.filter((m) => m.part === part).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const latest = list[0];
+  const first = list[list.length - 1];
+  const d = latest && first && latest !== first ? latest.cm - first.cm : null;
+  const save = () => {
+    const n = parseNum(text);
+    const cm = n ? (isIn() ? n * IN : n) : 0;
+    if (cm > 10 && cm < 250) {
+      setMeasure(today, part, Math.round(cm * 10) / 10);
+      setText('');
+    }
+  };
+  return (
+    <View style={[st.card, style]}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {PARTS.map((p) => {
+          const has = measures.some((m) => m.part === p.id);
+          return <Chip key={p.id} label={tr(p.name)} icon={has ? 'check' : undefined} on={p.id === part} onPress={() => { setPart(p.id); setText(''); }} color={colors.accent} />;
+        })}
+      </View>
+      {latest ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+          <Text style={st.mBig}>{show(latest.cm)}<Text style={st.mUnit}> {unit}</Text></Text>
+          <View style={{ flex: 1, paddingBottom: 6 }}>
+            <Text style={st.meta}>{relativeDay(latest.date)}</Text>
+            {d !== null ? (
+              <Text style={[st.meta, { color: colors.ink, fontWeight: '700' }]}>
+                {d === 0 ? tr("без змін") : `${d > 0 ? '+' : '−'}${show(Math.abs(d))} ${unit}`} {tr("від {0}", formatDay(first.date))}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      ) : (
+        <Text style={st.meta}>{tr("Міряй раз на 2–4 тижні, зранку, в одному й тому ж місці. Тут буде видно, що змінюється.")}</Text>
+      )}
+      {list.length > 1 ? (
+        <View style={{ gap: 4 }}>
+          {list.slice(0, 5).map((m) => (
+            <View key={m.date} style={st.mRow}>
+              <Text style={st.meta}>{formatDay(m.date)}</Text>
+              <Text style={[st.meta, { color: colors.ink }]}>{show(m.cm)} {unit}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          onSubmitEditing={save}
+          keyboardType="decimal-pad"
+          placeholder={tr("Сьогодні, {0}", unit)}
+          placeholderTextColor={colors.faint}
+          style={st.mInput}
+          accessibilityLabel={tr("Замір сьогодні")}
+        />
+        <Button label={tr("Записати")} onPress={save} disabled={!parseNum(text)} style={{ height: 48, paddingHorizontal: 18 }} />
+      </View>
+      {latest && latest.date === today ? (
+        <Tap onPress={() => setMeasure(today, part, null)} hitSlop={6}><Text style={st.hint}>{tr("Прибрати сьогоднішній замір")}</Text></Tap>
+      ) : null}
+    </View>
+  );
+}
+
 const st = StyleSheet.create({
   card: { marginHorizontal: 16, padding: 16, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: 14 },
   need: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: 14, backgroundColor: colors.surfaceHi },
@@ -181,6 +266,10 @@ const st = StyleSheet.create({
   arrow: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHi },
   range: { color: colors.ink, fontFamily: fonts.display, fontSize: 18, textTransform: 'uppercase' },
   verdict: { color: colors.ink, fontSize: 15, lineHeight: 21 },
+  mBig: { color: colors.ink, fontFamily: fonts.display, fontSize: 44, letterSpacing: -1.5 },
+  mUnit: { fontSize: 18, color: colors.muted },
+  mRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  mInput: { flex: 1, minWidth: 0, height: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.surfaceHi, color: colors.ink, fontSize: 16 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, columnGap: 8 },
   tile: { flexBasis: 90, flexGrow: 1 },
   tileNum: { color: colors.ink, fontFamily: fonts.display, fontSize: 26, letterSpacing: -0.6 },

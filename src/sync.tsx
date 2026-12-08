@@ -88,6 +88,8 @@ export function mergeData(a: Data, b: Data): Data {
     workouts: union(older.workouts, newer.workouts, (x) => x.date),
     bodyweight: union(older.bodyweight, newer.bodyweight, (x) => x.date),
     activities: union(older.activities ?? [], newer.activities ?? [], (x) => x.id),
+    measures: union(older.measures ?? [], newer.measures ?? [], (x) => `${x.part}|${x.date}`),
+    restBy: { ...older.restBy, ...newer.restBy },
     photosDeleted: [...new Set([...(older.photosDeleted ?? []), ...(newer.photosDeleted ?? [])])],
     pastDays: union(older.pastDays ?? [], newer.pastDays ?? [], (x) => x.id),
     photos: union(older.photos ?? [], newer.photos ?? [], (x) => x.id).filter((x) => !(older.photosDeleted ?? []).includes(x.id) && !(newer.photosDeleted ?? []).includes(x.id)),

@@ -69,6 +69,8 @@ export function SettingsScreen({ onBack, onAccount, onData }: { onBack?: () => v
         <View style={st.group}>
           <Text style={st.label}>{tr("Відпочинок між підходами")}</Text>
           <Seg items={restOptions.map((x) => ({ key: x, label: fmtClock(x) }))} value={settings.restSec} onPick={(x) => setSettings({ restSec: x })} />
+          <Text style={st.label}>{tr("Гриф для підказки млинців")}</Text>
+          <Seg items={[20, 15, 10].map((x) => ({ key: x, label: `${fmtW(x)} ${wUnit()}` }))} value={settings.barKg ?? 20} onPick={(x) => setSettings({ barKg: x })} />
           <Toggle label={tr("Запускати відпочинок після підходу")} hint={tr("Таймер стартує, щойно відмічаєш підхід")} on={settings.autoRest !== false} onChange={(v) => setSettings({ autoRest: v })} />
           <Toggle label={tr("Звук і вібрація в кінці відпочинку")} on={settings.restSound !== false} onChange={(v) => setSettings({ restSound: v })} />
           <Toggle label={tr("Не гасити екран під час тренування")} hint={tr("Працює, поки тренування відкрите")} on={settings.keepAwake !== false} onChange={(v) => setSettings({ keepAwake: v })} />

@@ -267,3 +267,19 @@ export function cmpProgress(a: WorkSet[], b: WorkSet[]): number {
   const y = topStats(b);
   return x.top - y.top || x.best - y.best || x.reps - y.reps || x.vol - y.vol;
 }
+
+/** З чим порівняти піднятий за тренування тоннаж, щоб число стало відчутним: «Це як підняти слона» */
+export function liftLike(kg: number): string | null {
+  const table: [number, string][] = [
+    [30000, "Це як підняти танк"],
+    [15000, "Це як підняти вантажівку"],
+    [8000, "Це як підняти міський автобус"],
+    [4000, "Це як підняти слона"],
+    [2000, "Це як підняти позашляховик"],
+    [1000, "Це як підняти легковик"],
+    [600, "Це як підняти коня"],
+    [300, "Це як підняти піаніно"],
+  ];
+  const hit = table.find(([n]) => kg >= n);
+  return hit ? tr(hit[1]) : null;
+}

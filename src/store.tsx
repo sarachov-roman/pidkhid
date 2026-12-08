@@ -48,6 +48,9 @@ export type DraftRow = { weight: number; reps: number; warm?: boolean; done: boo
 
 export type BodyWeight = { date: string; kg: number };
 
+/** Замір тіла: що міряли (талія, груди…), коли і скільки сантиметрів */
+export type Measure = { date: string; part: string; cm: number };
+
 /** Кардіо й інша активність поза підходами: біг, велосипед, плавання, гра */
 export type Activity = { id: string; date: string; kind: string; minutes: number; km?: number };
 
@@ -75,6 +78,8 @@ export type Settings = {
   remindHour?: number;
   /** Після скількох днів без тренування нагадувати */
   remindAfter?: number;
+  /** Вага грифа для підказки млинців, кг */
+  barKg?: number;
   /** Стать: лише для нормативів сили */
   sex?: 'm' | 'f';
 };
@@ -87,6 +92,10 @@ export type Data = {
   sessions: Session[];
   workouts: Workout[];
   bodyweight: BodyWeight[];
+  /** Заміри тіла в сантиметрах; один на частину тіла й дату */
+  measures?: Measure[];
+  /** Свій час відпочинку для вправи, секунди */
+  restBy?: Record<string, number>;
   /** Кардіо за днями; день може мати кардіо без силового тренування */
   activities?: Activity[];
   /** Фото прогресу */
@@ -185,6 +194,8 @@ export function migrate(raw: any): Data {
     activities: Array.isArray(raw?.activities)
       ? raw.activities.filter((x: any) => x && typeof x.id === 'string' && typeof x.date === 'string' && typeof x.kind === 'string' && Number.isFinite(x.minutes) && x.minutes > 0)
       : [],
+    measures: Array.isArray(raw?.measures) ? raw.measures.filter((x: any) => x && typeof x.date === 'string' && typeof x.part === 'string' && Number.isFinite(x.cm) && x.cm > 0) : [],
+    restBy: raw?.restBy && typeof raw.restBy === 'object' ? raw.restBy : {},
     notes: raw?.notes && typeof raw.notes === 'object' ? raw.notes : {},
     settings: {
       restSec: Number.isFinite(st.restSec) ? st.restSec : defaultSettings.restSec,
@@ -197,6 +208,7 @@ export function migrate(raw: any): Data {
       remind: st.remind === true,
       remindHour: Number.isFinite(st.remindHour) ? st.remindHour : 18,
       remindAfter: Number.isFinite(st.remindAfter) ? st.remindAfter : 2,
+      barKg: Number.isFinite(st.barKg) && st.barKg > 0 ? st.barKg : 20,
       sex: st.sex === 'f' ? 'f' : st.sex === 'm' ? 'm' : undefined,
     },
     photos: Array.isArray(raw?.photos) ? raw.photos.filter((x: any) => x && typeof x.uri === 'string' && typeof x.date === 'string') : [],
@@ -286,6 +298,10 @@ type Store = {
   setBodyweight: (date: string, kg: number) => void;
   removeBodyweight: (date: string) => void;
   activities: Activity[];
+  measures: Measure[];
+  setMeasure: (date: string, part: string, cm: number | null) => void;
+  restBy: Record<string, number>;
+  setRestFor: (exerciseId: string, sec: number | null) => void;
   addActivity: (date: string, kind: string, minutes: number, km?: number) => void;
   removeActivity: (id: string) => void;
   setSettings: (p: Partial<Settings>) => void;
@@ -439,6 +455,8 @@ export function StoreProvider({
     [data.bodyweight],
   );
   const activities = useMemo(() => data.activities ?? [], [data.activities]);
+  const measures = useMemo(() => data.measures ?? [], [data.measures]);
+  const restBy = useMemo(() => data.restBy ?? {}, [data.restBy]);
   const workoutOn = useCallback((date: string) => data.workouts.find((w) => w.date === date), [data.workouts]);
   const sessionsOn = useCallback((date: string) => data.sessions.filter((s) => s.date === date), [data.sessions]);
 
@@ -633,6 +651,22 @@ export function StoreProvider({
     setData((d) => ({ ...d, bodyweight: d.bodyweight.filter((b) => b.date !== date) }));
   }, []);
 
+  const setMeasure = useCallback((date: string, part: string, cm: number | null) => {
+    setData((d) => {
+      const rest = (d.measures ?? []).filter((m) => !(m.date === date && m.part === part));
+      return { ...d, measures: cm && cm > 0 ? [...rest, { date, part, cm }] : rest };
+    });
+  }, []);
+
+  const setRestFor = useCallback((exerciseId: string, sec: number | null) => {
+    setData((d) => {
+      const restBy = { ...(d.restBy ?? {}) };
+      if (sec && sec > 0) restBy[exerciseId] = sec;
+      else delete restBy[exerciseId];
+      return { ...d, restBy };
+    });
+  }, []);
+
   const addActivity = useCallback((date: string, kind: string, minutes: number, km?: number) => {
     setData((d) => ({ ...d, activities: [...(d.activities ?? []), { id: uid(), date, kind, minutes, ...(km && km > 0 ? { km } : {}) }] }));
   }, []);
@@ -688,13 +722,13 @@ export function StoreProvider({
       exerciseById, workoutOn, sessionsOn, historyOf,
       startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout, startAnother,
       deleteWorkout, saveSets, deleteSession, addExercise,
-      setNote, setBodyweight, removeBodyweight, activities, addActivity, removeActivity, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError,
+      setNote, setBodyweight, removeBodyweight, activities, addActivity, removeActivity, measures, setMeasure, restBy, setRestFor, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError,
       updatedAt: data.updatedAt ?? 0, program: data.program ?? null, programName: data.programName ?? null, setProgram, photos, addPhoto, removePhoto,
     }),
     [ready, exercises, data.sessions, data.notes, data.settings, workouts, bodyweight, exerciseById, workoutOn, sessionsOn,
       historyOf, startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout, startAnother,
       deleteWorkout, saveSets, deleteSession, addExercise,
-      setNote, setBodyweight, removeBodyweight, activities, addActivity, removeActivity, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError, data.updatedAt,
+      setNote, setBodyweight, removeBodyweight, activities, addActivity, removeActivity, measures, setMeasure, restBy, setRestFor, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError, data.updatedAt,
       data.program, data.programName, setProgram, photos, addPhoto, removePhoto],
   );
 

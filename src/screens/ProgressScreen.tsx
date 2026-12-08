@@ -13,7 +13,7 @@ import { VolumeCard } from '../components/VolumeCard';
 import { IndexHero, Verdicts } from '../components/ProgressHero';
 import { buildVerdicts, groupChanges, strengthIndex, trainingStatus } from '../progressIndex';
 import { GroupDrivers, RecoveryCard } from '../components/ProgressExtras';
-import { LevelsCard, WeekReport } from '../components/ProgressMore';
+import { LevelsCard, MeasuresCard, WeekReport } from '../components/ProgressMore';
 import { cardioMinutes } from '../components/Cardio';
 import { Button, Card, Delta, Header, SectionTitle, Segmented, Tap } from '../components/ui';
 import { ExerciseArt, ExerciseHowTo, ExerciseMuscles, ExerciseThumb } from '../components/ExerciseArt';
@@ -356,7 +356,11 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
         {tab === 'body' ? (
           <>
             {onPhotos ? <View style={{ paddingHorizontal: wide ? 28 : 20 }}><ShareTiles onPhotos={onPhotos} /></View> : null}
-            <View style={wide ? { paddingHorizontal: 28, maxWidth: 720 } : undefined}><BodyWeightCard wide={wide} /></View>
+            <View style={wide ? { paddingHorizontal: 28, maxWidth: 720 } : undefined}>
+              <BodyWeightCard wide={wide} />
+              <SectionTitle hint={tr("талія, груди, біцепс")} style={wide ? st.secWide : undefined}>{tr("Заміри тіла")}</SectionTitle>
+              <MeasuresCard style={wide ? { marginHorizontal: 0 } : undefined} />
+            </View>
           </>
         ) : null}
 

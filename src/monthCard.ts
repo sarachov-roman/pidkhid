@@ -258,6 +258,10 @@ export type WorkoutCardData = {
   kg: number;
   records: number;
   items: { name: string; sets: string; pr: boolean }[];
+  /** Жартівливе порівняння тоннажу: «Це як підняти слона» */
+  like?: string | null;
+  /** Без тла: щоб накласти на своє фото в сторіс */
+  transparent?: boolean;
 };
 
 /** Картинка підсумку тренування для сторіс 1080×1920 */
@@ -274,10 +278,17 @@ export async function drawWorkoutCard(d: WorkoutCardData, who?: string): Promise
   const X = 90;
   const col = d.color.startsWith('#') ? d.color : '#FF8A3D';
 
-  ctx.fillStyle = BG;
-  ctx.fillRect(0, 0, W, H);
-  glow(ctx, 980, 140, 900, hexRgb(col), 0.36);
-  glow(ctx, 60, 1600, 900, hexRgb('#FFFFFF'), 0.05);
+  if (!d.transparent) {
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, W, H);
+    glow(ctx, 980, 140, 900, hexRgb(col), 0.36);
+    glow(ctx, 60, 1600, 900, hexRgb('#FFFFFF'), 0.05);
+  } else {
+    // на чужому фото текст має читатися: легка тінь під усім написаним
+    ctx.shadowColor = 'rgba(0,0,0,0.65)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 2;
+  }
   ctx.textBaseline = 'alphabetic';
 
   ctx.font = D(800, 54);
@@ -326,7 +337,7 @@ export async function drawWorkoutCard(d: WorkoutCardData, who?: string): Promise
   ctx.fillText(tUnit(), X + tw + 14, y);
   ctx.font = B(700, 36);
   ctx.fillStyle = MUTED;
-  ctx.fillText(tr("піднято за тренування"), X, y + 56);
+  ctx.fillText(fit(ctx, d.like ? `${tr("піднято за тренування")} · ${d.like}` : tr("піднято за тренування"), W - 2 * X), X, y + 56);
 
   // цифри
   y += 190;

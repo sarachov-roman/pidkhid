@@ -39,7 +39,7 @@ export function WorkoutScreen({
 }) {
   const acc = useAccount();
   const {
-    workoutOn, sessionsOn, startWorkout, toggleExtra, setWorkoutNote, deleteWorkout, planFor, finishWorkout, workouts, repeatLast, settings, moveExercise,
+    workoutOn, sessionsOn, startWorkout, toggleExtra, setWorkoutNote, deleteWorkout, planFor, finishWorkout, workouts, repeatLast, settings, moveExercise, draftOf: draftAt, historyOf: histAt,
   } = useStore();
   const rest = useRest();
   const insets = useSafeAreaInsets();
@@ -76,6 +76,17 @@ export function WorkoutScreen({
   const elapsed = workout?.startedAt ? (workout.finishedAt ?? now) - workout.startedAt : 0;
   const prevSameType = workouts.find((w) => w.typeId === t.id && w.date < date);
   const finished = !!workout?.finishedAt;
+  // скільки з запланованого вже зроблено: план беремо з того, що вписано, або з минулого разу
+  const prog = ids.reduce(
+    (acc, id) => {
+      const d = workSets(done.find((x) => x.exerciseId === id)?.sets ?? []).length;
+      const draft = draftAt(date, id);
+      const prev = histAt(id).find((h) => h.date < date);
+      const plan = Math.max(d, draft ? draft.filter((r) => !r.warm).length : prev ? workSets(prev.sets).length : 3);
+      return { done: acc.done + d, total: acc.total + plan, ex: acc.ex + (d > 0 && d >= plan ? 1 : 0) };
+    },
+    { done: 0, total: 0, ex: 0 },
+  );
   const canFinish = date === today && !finished && setsCount > 0;
   const doneIds = new Set(done.map((s) => s.exerciseId));
 
@@ -119,6 +130,14 @@ export function WorkoutScreen({
             <Stat icon="check" value={`${setsCount}`} label={setsCount === 1 ? tr("підхід") : setsCount < 5 && setsCount > 0 ? tr("підходи") : tr("підходів")} />
             <Stat icon="layers" value={fmtInt(toV(vol))} label={tr("кг об'єму")} />
           </View>
+          {prog.total > 0 && !finished ? (
+            <View style={st.progWrap}>
+              <View style={st.progTrack}><View style={[st.progFill, { width: `${Math.round((prog.done / prog.total) * 100)}%`, backgroundColor: t.color }]} /></View>
+              <Text style={st.progText}>
+                {prog.done >= prog.total ? tr("Усе заплановане зроблено. Можна завершувати.") : tr("Вправ {0} з {1} · підходів {2} з {3}", prog.ex, ids.length, prog.done, prog.total)}
+              </Text>
+            </View>
+          ) : null}
           {prevSameType && (
             <Text style={st.vs}>{tr("Минулого разу,")}{' '}{formatDay(prevSameType.date)}{tr(", було")}{' '}{countOf(sessionsOn(prevSameType.date).length, 'вправа', 'вправи', 'вправ')}.</Text>
           )}
@@ -284,7 +303,14 @@ function ExerciseCard({
   onUp?: () => void;
   onDown?: () => void;
 }) {
-  const { exerciseById, historyOf, sessionsOn, saveSets, notes, removeExercise, draftOf, setDraft, settings } = useStore();
+  const { exerciseById, historyOf, sessionsOn, saveSets, notes, removeExercise, draftOf, setDraft, settings, restBy, setRestFor } = useStore();
+  const restSec = restBy[exerciseId] ?? settings.restSec;
+  // тап перемикає свій час відпочинку для цієї вправи; після найдовшого повертається загальний
+  const nextRest = () => {
+    const opts = [60, 90, 120, 180, 240, 300];
+    const i = opts.findIndex((x) => x > restSec);
+    setRestFor(exerciseId, i < 0 ? null : opts[i]);
+  };
   const rest = useRest();
   const ex = exerciseById(exerciseId);
   const today = toDateKey();
@@ -349,7 +375,7 @@ function ExerciseCard({
     const next = rows.map((r, j) => (j === i ? { ...r, done: !r.done, feel: r.done ? undefined : r.feel } : r));
     setRows(next);
     persist(next);
-    if (next[i].done && date === today && settings.autoRest !== false) rest.start();
+    if (next[i].done && date === today && settings.autoRest !== false) rest.start(restSec);
   };
   const edit = (i: number, p: Partial<Row>) => {
     const next = rows.map((r, j) => (j === i ? { ...r, ...p } : r));
@@ -491,6 +517,14 @@ function ExerciseCard({
           <Tap onPress={() => setConfirmRemove(false)} style={st.confirmBtn}><Text style={{ color: colors.ink }}>{tr("Ні")}</Text></Tap>
         </View>
       ) : (
+        <>
+        {!finished ? (
+          <Tap onPress={nextRest} hitSlop={6} style={st.restRow} accessibilityRole="button" accessibilityLabel={tr("Відпочинок після підходу: {0}. Натисни, щоб змінити", fmtClock(restSec))}>
+            <Icon name="timer" size={15} color={restBy[exerciseId] ? colors.accent : colors.faint} />
+            <Text style={[st.restText, restBy[exerciseId] ? { color: colors.ink } : null]}>{tr("Відпочинок {0}", fmtClock(restSec))}</Text>
+            <Text style={st.restHint}>{restBy[exerciseId] ? tr("свій для цієї вправи") : tr("як у всіх · змінити")}</Text>
+          </Tap>
+        ) : null}
         <View style={st.foot}>
           <Tap onPress={addRow} hitSlop={6} style={st.footBtn} accessibilityRole="button"><Text style={[st.footText, { color: colors.ink }]}>{tr("+ підхід")}</Text></Tap>
           {!ex.timed && <Tap onPress={addWarm} hitSlop={6} style={st.footBtn} accessibilityRole="button"><Text style={st.footText}>{tr("розминка")}</Text></Tap>}
@@ -509,6 +543,7 @@ function ExerciseCard({
             <Icon name="trash" size={18} color={colors.muted} />
           </Tap>
         </View>
+        </>
       )}
     </Card>
   );
@@ -561,6 +596,13 @@ const st = StyleSheet.create({
   statBig: { color: colors.ink, fontFamily: fonts.display, fontSize: 26, lineHeight: 30, letterSpacing: -0.8 },
   statLabel: { color: colors.muted, fontSize: 13, marginTop: 2 },
   vs: { color: colors.muted, fontSize: 13, marginTop: 10 },
+  restRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 12, minHeight: 28 },
+  restText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  restHint: { color: colors.faint, fontSize: 12 },
+  progWrap: { marginTop: 16, gap: 7 },
+  progTrack: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
+  progFill: { height: 8, borderRadius: 4 },
+  progText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   emptyCard: { marginHorizontal: 20, marginTop: 26 },
   emptyTitle: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 22, letterSpacing: 0.3, lineHeight: 26 },
   emptyText: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 6 },
