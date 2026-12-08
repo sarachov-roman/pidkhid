@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExerciseThumb } from '../components/ExerciseArt';
+import { CardioCard } from '../components/Cardio';
 import { Icon } from '../components/Icon';
 import { Button, Card, Delta, Header, SectionTitle, Tap } from '../components/ui';
 import { SetsDelta } from '../components/WorkoutParts';
@@ -183,6 +184,9 @@ export function WorkoutScreen({
             );
           })}
         </View>
+
+        <SectionTitle hint={tr("біг, вело, гра")}>{tr("Кардіо")}</SectionTitle>
+        <CardioCard date={date} />
 
         {workout && (
           <>

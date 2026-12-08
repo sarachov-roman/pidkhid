@@ -81,7 +81,7 @@ type Api = {
 
 const Ctx = createContext<Api | null>(null);
 const syncedKey = (uid: string) => `pidkhid:cloud:synced:${uid}`;
-const hasContent = (d: Data) => d.sessions.length + d.workouts.length + d.bodyweight.length + d.customExercises.length > 0;
+const hasContent = (d: Data) => d.sessions.length + d.workouts.length + d.bodyweight.length + d.customExercises.length + (d.activities?.length ?? 0) > 0;
 const PROFILE_COLS = 'id,email,display_name,is_coach,coach_code,avatar';
 const inList = (ids: string[]) => `(${ids.map((x) => encodeURIComponent(x)).join(',')})`;
 

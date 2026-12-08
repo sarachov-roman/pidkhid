@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Ring } from '../components/Ring';
 import { Button, Card, SectionTitle, Tap } from '../components/ui';
+import { CardioCard } from '../components/Cardio';
 import { useDayStats, useSuggestedType, WorkoutCard, workoutSummary } from '../components/WorkoutParts';
 import { dayTemplates, freeDay, templateById } from '../data/templates';
 import { Session, useStore } from '../store';
@@ -476,6 +477,7 @@ export function MainScreen({
           {weekEl}
           {startEl ? <View style={{ marginTop: 18 }}>{startEl}</View> : null}
           <View style={{ marginTop: 18 }}><ReminderCard onStart={begin} /></View>
+          <CardioCard date={today} style={{ marginHorizontal: 0, marginTop: 12 }} />
           {statsEl}
           {todayEl}
           {musclesEl}
@@ -492,6 +494,7 @@ export function MainScreen({
         </View>
         {startEl ? <View style={{ marginTop: 20, maxWidth: 640 }}>{startEl}</View> : null}
         <View style={{ marginTop: 20, maxWidth: 640 }}><ReminderCard onStart={begin} /></View>
+        <CardioCard date={today} style={{ marginHorizontal: 0, marginTop: 12, maxWidth: 640 }} />
         {statsEl}
         <View style={{ flexDirection: 'row', gap: 28, alignItems: 'flex-start' }}>
           <View style={{ flex: 1.3, minWidth: 0 }}>

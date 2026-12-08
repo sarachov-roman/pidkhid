@@ -10,6 +10,7 @@ import { Heatmap } from '../components/Insights';
 import { ProgressChart } from '../components/ProgressChart';
 import { AchievementsCard, BalanceCard, DeloadCard, GoalsCard, YearCard } from '../components/ProgressPlus';
 import { VolumeCard } from '../components/VolumeCard';
+import { cardioMinutes } from '../components/Cardio';
 import { Button, Card, Delta, Header, SectionTitle, Segmented, Tap } from '../components/ui';
 import { ExerciseArt, ExerciseHowTo, ExerciseMuscles, ExerciseThumb } from '../components/ExerciseArt';
 import Svg, { Circle, Polyline } from 'react-native-svg';
@@ -25,7 +26,7 @@ import { fmtW, fromW, isLb, locale, num, toT, toV, toW, toWd, tr, tUnit } from '
 
 /** Прогрес простою мовою: як тренуєшся, що росте, що стоїть, рекорди, навантаження і всі вправи */
 export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { onBack?: () => void; onOpenExercise: (id: string) => void; onMonth?: () => void; onPhotos?: () => void }) {
-  const { sessions, workouts, exerciseById, settings } = useStore();
+  const { sessions, workouts, exerciseById, settings, activities } = useStore();
   const insets = useSafeAreaInsets();
   const wide = useWindowDimensions().width >= 1000;
   const [query, setQuery] = useState('');
@@ -82,11 +83,12 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
         sets: ss.reduce((n, s) => n + workSets(s.sets).length, 0),
         tons: ss.reduce((n, s) => n + volume(s.sets), 0) / 1000,
         prs: computePRs(sessions).filter((p) => p.date >= from && p.date <= to).length,
+        cardio: cardioMinutes(activities, from, to),
       };
     };
     const prevTo = toDateKey(addDays(new Date(), -30));
     return { now: sum(a, today), prev: sum(b, prevTo), hasPrev: sessions.some((s) => s.date < a) };
-  }, [sessions, workouts, today]);
+  }, [sessions, workouts, activities, today]);
 
   /** 8 тижнів: скільки тренувань і яких */
   const weeks = useMemo(() => {
@@ -144,6 +146,7 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
         <Cmp label={tr("робочих підходів")} now={n.sets} prev={p.sets} show={compare.hasPrev} />
         <Cmp label={isLb() ? tr("тисяч фунтів піднято") : tr("тонн піднято")} now={toT(Math.round(n.tons * 10) / 10)} prev={toT(Math.round(p.tons * 10) / 10)} show={compare.hasPrev} />
         <Cmp label={tr("нових рекордів")} now={n.prs} prev={p.prs} show={compare.hasPrev} gold />
+        {n.cardio + p.cardio > 0 ? <Cmp label={tr("хвилин кардіо")} now={n.cardio} prev={p.cardio} show={compare.hasPrev} /> : null}
       </View>
 
     </>

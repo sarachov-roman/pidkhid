@@ -7,6 +7,7 @@ import { TypePicker, useDayStats, WorkoutCard, workoutSummary } from '../compone
 import { SoftGlow } from '../components/Glow';
 import { dayTemplates, templateById } from '../data/templates';
 import { useStore } from '../store';
+import { CardioCard } from '../components/Cardio';
 import { alpha, colors, fonts, groupById, textOn } from '../theme';
 import { countOf, dayTitle, fmtNum, fmtSets, formatDayLong, fromDateKey, toDateKey, volume } from '../utils';
 import { toT, tr } from '../i18n';
@@ -17,7 +18,8 @@ const weekLetters = [tr("Пн"), tr("Вт"), tr("Ср"), tr("Чт"), tr("Пт"),
 
 /** Календар тренувань: місяць сіткою, вибраний день під нею */
 export function CalendarScreen({ onBack, onOpenDay }: { onBack?: () => void; onOpenDay: (date: string) => void }) {
-  const { workouts, sessions, exerciseById } = useStore();
+  const { workouts, sessions, exerciseById, activities } = useStore();
+  const cardioDays = new Set(activities.map((a) => a.date));
   const wide = useWindowDimensions().width >= 1000;
   const phone = !wide;
   const stats = useDayStats();
@@ -103,6 +105,7 @@ export function CalendarScreen({ onBack, onOpenDay }: { onBack?: () => void; onO
                           <View style={[c.numWrap, isToday && { backgroundColor: colors.accent }]}>
                             <Text style={[c.num, isToday && { color: colors.onAccent }]}>{Number(d.slice(8))}</Text>
                           </View>
+                          {cardioDays.has(d) ? <Icon name="zap" size={12} color={colors.accent} /> : null}
                         </View>
                         {t ? (
                           <>
@@ -158,6 +161,7 @@ export function CalendarScreen({ onBack, onOpenDay }: { onBack?: () => void; onO
                   <TypePicker date={selected} onPicked={() => onOpenDay(selected)} />
                 </>
               )}
+              {selected <= today ? <CardioCard date={selected} style={{ marginHorizontal: 0, marginTop: 14 }} /> : null}
             </View>
 
             {/* Підсумок місяця */}
@@ -246,6 +250,7 @@ export function CalendarScreen({ onBack, onOpenDay }: { onBack?: () => void; onO
                         {Number(d.slice(8))}
                       </Text>
                       {t && <Text style={[st.cellType, { color: textOn(t.color) }]}>{t.id === 'free' ? '•' : t.short.replace('День ', 'Д').replace('Day ', 'D')}</Text>}
+                      {cardioDays.has(d) ? <View style={[st.cardioDot, t && { backgroundColor: textOn(t.color) }]} /> : null}
                     </View>
                   </Tap>
                 );
@@ -285,6 +290,7 @@ export function CalendarScreen({ onBack, onOpenDay }: { onBack?: () => void; onO
             </>
           )}
         </View>
+        {selected <= today ? <CardioCard date={selected} style={{ marginTop: 12 }} /> : null}
         {fromDateKey(selected).getMonth() !== m && (
           <Tap onPress={() => setMonth(new Date(fromDateKey(selected).getFullYear(), fromDateKey(selected).getMonth(), 1))} style={st.backTo}>
             <Text style={st.backToText}>{tr("Показати місяць вибраного дня")}</Text>
@@ -310,6 +316,7 @@ const st = StyleSheet.create({
     borderWidth: 1.5, borderColor: 'transparent',
   },
   cellSel: { borderColor: colors.ink, borderWidth: 2 },
+  cardioDot: { position: 'absolute', top: 5, right: 5, width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent },
   cellNum: { color: colors.ink, fontFamily: fonts.displaySemi, fontSize: 13 },
   cellType: { color: colors.bg, fontSize: 11, fontWeight: '800', marginTop: -2 },
   legend: { paddingHorizontal: 20, marginTop: 14, gap: 6 },

@@ -87,6 +87,7 @@ export function mergeData(a: Data, b: Data): Data {
     sessions: union(older.sessions, newer.sessions, (x) => `${x.exerciseId}|${x.date}`),
     workouts: union(older.workouts, newer.workouts, (x) => x.date),
     bodyweight: union(older.bodyweight, newer.bodyweight, (x) => x.date),
+    activities: union(older.activities ?? [], newer.activities ?? [], (x) => x.id),
     photosDeleted: [...new Set([...(older.photosDeleted ?? []), ...(newer.photosDeleted ?? [])])],
     pastDays: union(older.pastDays ?? [], newer.pastDays ?? [], (x) => x.id),
     photos: union(older.photos ?? [], newer.photos ?? [], (x) => x.id).filter((x) => !(older.photosDeleted ?? []).includes(x.id) && !(newer.photosDeleted ?? []).includes(x.id)),
@@ -95,7 +96,7 @@ export function mergeData(a: Data, b: Data): Data {
   }), a.deleted, b.deleted);
 }
 
-const hasContent = (d: Data) => d.sessions.length + d.workouts.length + d.bodyweight.length + d.customExercises.length > 0;
+const hasContent = (d: Data) => d.sessions.length + d.workouts.length + d.bodyweight.length + d.customExercises.length + (d.activities?.length ?? 0) > 0;
 
 export function SyncProvider({ children }: { children: React.ReactNode }) {
   const { ready, getData, applyRemote, updatedAt } = useStore();

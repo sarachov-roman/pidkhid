@@ -6,6 +6,7 @@ import { Button, Card, Header, SectionTitle, Tap } from '../components/ui';
 import { SetsDelta } from '../components/WorkoutParts';
 import { extraLabel, templateById } from '../data/templates';
 import { useStore } from '../store';
+import { cardioLine } from '../components/Cardio';
 import { alpha, colors, fonts, mix, radius } from '../theme';
 import {
   best1RM, fmtDuration, fmtInt, fmtNum, fmtSets, formatDay, formatDayLong, markPRs, topWeight, volume, workSets,
@@ -24,7 +25,8 @@ export function SummaryScreen({
   onBack: () => void;
   onDone: () => void;
 }) {
-  const { workoutOn, sessionsOn, historyOf, exerciseById, workouts, reopenWorkout } = useStore();
+  const { workoutOn, sessionsOn, historyOf, exerciseById, workouts, reopenWorkout, activities } = useStore();
+  const cardio = activities.filter((a) => a.date === date);
   const insets = useSafeAreaInsets();
   const [copied, setCopied] = useState(false);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
@@ -111,6 +113,19 @@ export function SummaryScreen({
             </Text>
           )}
         </View>
+
+        {cardio.length > 0 && (
+          <>
+            <SectionTitle hint={tr("{0} хв", cardio.reduce((n, a) => n + a.minutes, 0))}>{tr("Кардіо")}</SectionTitle>
+            <Card style={st.group}>
+              {cardio.map((a, i) => (
+                <View key={a.id} style={[st.recRow, i < cardio.length - 1 && st.divider]}>
+                  <Text style={[st.name, { flex: 1 }]} numberOfLines={1}>{cardioLine(a)}</Text>
+                </View>
+              ))}
+            </Card>
+          </>
+        )}
 
         {records.length > 0 && (
           <>

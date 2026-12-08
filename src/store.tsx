@@ -38,6 +38,9 @@ export type DraftRow = { weight: number; reps: number; warm?: boolean; done: boo
 
 export type BodyWeight = { date: string; kg: number };
 
+/** Кардіо й інша активність поза підходами: біг, велосипед, плавання, гра */
+export type Activity = { id: string; date: string; kind: string; minutes: number; km?: number };
+
 /** Фото прогресу: стиснений JPEG у data-URL */
 export type Photo = { id: string; date: string; uri: string; note?: string };
 
@@ -72,6 +75,8 @@ export type Data = {
   sessions: Session[];
   workouts: Workout[];
   bodyweight: BodyWeight[];
+  /** Кардіо за днями; день може мати кардіо без силового тренування */
+  activities?: Activity[];
   /** Фото прогресу */
   photos?: Photo[];
   /** Id видалених фото, щоб вони не повернулись із сервера */
@@ -97,6 +102,7 @@ const delKeys = (d: Data): Set<string> =>
     ...d.sessions.map((x) => `s|${x.exerciseId}|${x.date}`),
     ...d.workouts.map((x) => `w|${x.date}`),
     ...d.bodyweight.map((x) => `b|${x.date}`),
+    ...(d.activities ?? []).map((x) => `a|${x.id}`),
   ]);
 
 /** Після зміни користувача: що зникло, отримує мітку «видалено»; що з'явилося знову, її знімає */
@@ -124,6 +130,7 @@ export function applyDeleted(d: Data, x?: Record<string, number>, y?: Record<str
     sessions,
     workouts: d.workouts.filter((w) => !gone(`w|${w.date}`)),
     bodyweight: d.bodyweight.filter((b) => !gone(`b|${b.date}`)),
+    activities: (d.activities ?? []).filter((a) => !gone(`a|${a.id}`)),
     deleted: del,
   };
 }
@@ -163,6 +170,9 @@ export function migrate(raw: any): Data {
     sessions: Array.isArray(raw?.sessions) ? raw.sessions : [],
     workouts: Array.isArray(raw?.workouts) ? raw.workouts : [],
     bodyweight: Array.isArray(raw?.bodyweight) ? raw.bodyweight : [],
+    activities: Array.isArray(raw?.activities)
+      ? raw.activities.filter((x: any) => x && typeof x.id === 'string' && typeof x.date === 'string' && typeof x.kind === 'string' && Number.isFinite(x.minutes) && x.minutes > 0)
+      : [],
     notes: raw?.notes && typeof raw.notes === 'object' ? raw.notes : {},
     settings: {
       restSec: Number.isFinite(st.restSec) ? st.restSec : defaultSettings.restSec,
@@ -260,6 +270,9 @@ type Store = {
   setNote: (exerciseId: string, note: string) => void;
   setBodyweight: (date: string, kg: number) => void;
   removeBodyweight: (date: string) => void;
+  activities: Activity[];
+  addActivity: (date: string, kind: string, minutes: number, km?: number) => void;
+  removeActivity: (id: string) => void;
   setSettings: (p: Partial<Settings>) => void;
   photos: Photo[];
   addPhoto: (date: string, uri: string) => void;
@@ -410,6 +423,7 @@ export function StoreProvider({
     () => [...data.bodyweight].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
     [data.bodyweight],
   );
+  const activities = useMemo(() => data.activities ?? [], [data.activities]);
   const workoutOn = useCallback((date: string) => data.workouts.find((w) => w.date === date), [data.workouts]);
   const sessionsOn = useCallback((date: string) => data.sessions.filter((s) => s.date === date), [data.sessions]);
 
@@ -585,6 +599,14 @@ export function StoreProvider({
     setData((d) => ({ ...d, bodyweight: d.bodyweight.filter((b) => b.date !== date) }));
   }, []);
 
+  const addActivity = useCallback((date: string, kind: string, minutes: number, km?: number) => {
+    setData((d) => ({ ...d, activities: [...(d.activities ?? []), { id: uid(), date, kind, minutes, ...(km && km > 0 ? { km } : {}) }] }));
+  }, []);
+
+  const removeActivity = useCallback((id: string) => {
+    setData((d) => ({ ...d, activities: (d.activities ?? []).filter((a) => a.id !== id) }));
+  }, []);
+
   const addPhoto = useCallback((date: string, uri: string) => {
     setData((d) => ({ ...d, photos: [...(d.photos ?? []), { id: uid(), date, uri }] }));
   }, []);
@@ -632,13 +654,13 @@ export function StoreProvider({
       exerciseById, workoutOn, sessionsOn, historyOf,
       startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout,
       deleteWorkout, saveSets, deleteSession, addExercise,
-      setNote, setBodyweight, removeBodyweight, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError,
+      setNote, setBodyweight, removeBodyweight, activities, addActivity, removeActivity, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError,
       updatedAt: data.updatedAt ?? 0, program: data.program ?? null, programName: data.programName ?? null, setProgram, photos, addPhoto, removePhoto,
     }),
     [ready, exercises, data.sessions, data.notes, data.settings, workouts, bodyweight, exerciseById, workoutOn, sessionsOn,
       historyOf, startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout,
       deleteWorkout, saveSets, deleteSession, addExercise,
-      setNote, setBodyweight, removeBodyweight, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError, data.updatedAt,
+      setNote, setBodyweight, removeBodyweight, activities, addActivity, removeActivity, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError, data.updatedAt,
       data.program, data.programName, setProgram, photos, addPhoto, removePhoto],
   );
 
