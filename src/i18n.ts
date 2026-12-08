@@ -35,6 +35,7 @@ export function setPrefs(p: Partial<Prefs>) {
   }
   Object.assign(prefs, next);
   try {
+    (globalThis as any).sessionStorage?.setItem('nextset:back', 'settings');
     (globalThis as any).location?.reload();
   } catch {
     // поза браузером нічого не перезавантажуємо

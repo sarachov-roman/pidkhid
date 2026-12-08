@@ -84,6 +84,11 @@ const WIDE = 900;
 
 /** Для перевірки екранів: EXPO_PUBLIC_START=calendar|progress|program|athletes|settings|day */
 function startRoute(): Route {
+  // після зміни мови чи одиниць сторінка перезавантажується: повертаємо в налаштування
+  try {
+    const ss = (globalThis as any).sessionStorage;
+    if (ss?.getItem('nextset:back') === 'settings') { ss.removeItem('nextset:back'); return { name: 'settings' }; }
+  } catch { /* сховища нема */ }
   const st = process.env.EXPO_PUBLIC_START;
   if (st === 'day') return { name: 'day', date: toDateKey() } as Route;
   if (st === 'calendar' || st === 'progress' || st === 'program' || st === 'athletes' || st === 'settings') return { name: st } as Route;

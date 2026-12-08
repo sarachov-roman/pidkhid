@@ -37,6 +37,8 @@ export function SettingsScreen({ onBack, onAccount, onData }: { onBack?: () => v
     if (cm > 80 && cm < 260) setSettings({ heightCm: Math.round(cm * 10) / 10 });
   };
   const [noteMsg, setNoteMsg] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const flip = (k: string) => setOpen((x) => (x === k ? null : k));
   const bw = bodyweight[0]?.kg;
   const bmi = bw && settings.heightCm ? bw / Math.pow(settings.heightCm / 100, 2) : null;
 
@@ -67,108 +69,108 @@ export function SettingsScreen({ onBack, onAccount, onData }: { onBack?: () => v
         </Tap>
 
         <SectionTitle>{tr("Тренування")}</SectionTitle>
-        <View style={st.group}>
-          <Text style={st.label}>{tr("Відпочинок між підходами")}</Text>
-          <Seg items={restOptions.map((x) => ({ key: x, label: fmtClock(x) }))} value={settings.restSec} onPick={(x) => setSettings({ restSec: x })} />
-          <Text style={st.label}>{tr("Гриф для підказки млинців")}</Text>
-          <Seg items={[20, 15, 10].map((x) => ({ key: x, label: `${fmtW(x)} ${wUnit()}` }))} value={settings.barKg ?? 20} onPick={(x) => setSettings({ barKg: x })} />
-          <Toggle label={tr("Запускати відпочинок після підходу")} hint={tr("Таймер стартує, щойно відмічаєш підхід")} on={settings.autoRest !== false} onChange={(v) => setSettings({ autoRest: v })} />
-          <Toggle label={tr("Звук і вібрація в кінці відпочинку")} on={settings.restSound !== false} onChange={(v) => setSettings({ restSound: v })} />
-          <Toggle label={tr("Не гасити екран під час тренування")} hint={tr("Працює, поки тренування відкрите")} on={settings.keepAwake !== false} onChange={(v) => setSettings({ keepAwake: v })} />
-          <View style={st.sep} />
-          <Text style={st.label}>{tr("Крок ваги в підказках")}</Text>
-          <Text style={st.sub}>{tr("На скільки радити додати, коли всі підходи даються легко")}</Text>
-          <Seg items={steps.map((x) => ({ key: x, label: `${num(x)} ${wUnit()}` }))} value={curStep} onPick={(x) => setSettings({ stepKg: fromW(x) })} />
-          <View style={st.sep} />
-          <Text style={st.label}>{tr("Тренувань на тиждень")}</Text>
-          <Text style={st.sub}>{tr("Ціль для тижня на головній і в прогресі")}</Text>
-          <Seg items={goalOptions.map((x) => ({ key: x, label: String(x) }))} value={settings.weeklyGoal} onPick={(x) => setSettings({ weeklyGoal: x })} />
+        <View style={st.list}>
+          <Row icon="timer" label={tr("Відпочинок між підходами")} value={fmtClock(settings.restSec) + (settings.autoRest === false ? ' · ' + tr("вручну") : '')} open={open === 'rest'} onPress={() => flip('rest')}>
+            <Seg items={restOptions.map((x) => ({ key: x, label: fmtClock(x) }))} value={settings.restSec} onPick={(x) => setSettings({ restSec: x })} />
+            <Toggle label={tr("Запускати відпочинок після підходу")} hint={tr("Таймер стартує, щойно відмічаєш підхід")} on={settings.autoRest !== false} onChange={(v) => setSettings({ autoRest: v })} />
+            <Toggle label={tr("Звук і вібрація в кінці відпочинку")} on={settings.restSound !== false} onChange={(v) => setSettings({ restSound: v })} />
+          </Row>
+          <Row icon="flame" label={tr("Тренувань на тиждень")} value={String(settings.weeklyGoal)} open={open === 'goal'} onPress={() => flip('goal')}>
+            <Text style={st.sub}>{tr("Ціль для тижня на головній і в прогресі")}</Text>
+            <Seg items={goalOptions.map((x) => ({ key: x, label: String(x) }))} value={settings.weeklyGoal} onPick={(x) => setSettings({ weeklyGoal: x })} />
+          </Row>
+          <Row icon="zap" label={tr("Крок ваги")} value={`${num(curStep)} ${wUnit()}`} open={open === 'step'} onPress={() => flip('step')}>
+            <Text style={st.sub}>{tr("На скільки радити додати, коли всі підходи даються легко")}</Text>
+            <Seg items={steps.map((x) => ({ key: x, label: `${num(x)} ${wUnit()}` }))} value={curStep} onPick={(x) => setSettings({ stepKg: fromW(x) })} />
+          </Row>
+          <Row icon="dumbbell" label={tr("Вага грифа")} value={`${fmtW(settings.barKg ?? 20)} ${wUnit()}`} open={open === 'bar'} onPress={() => flip('bar')}>
+            <Text style={st.sub}>{tr("Для підказки, які млинці вішати")}</Text>
+            <Seg items={[20, 15, 10].map((x) => ({ key: x, label: `${fmtW(x)} ${wUnit()}` }))} value={settings.barKg ?? 20} onPick={(x) => setSettings({ barKg: x })} />
+          </Row>
+          <Row icon="star" label={tr("Не гасити екран")} last right={<Switch on={settings.keepAwake !== false} />} onPress={() => setSettings({ keepAwake: settings.keepAwake === false })} role="switch" checked={settings.keepAwake !== false} />
         </View>
 
-        <SectionTitle>{tr("Нагадування")}</SectionTitle>
-        <View style={st.group}>
-          <Toggle
-            label={tr("Нагадувати про тренування")}
-            hint={tr("Якщо кілька днів не тренувався, NextSet нагадає, який день наступний")}
-            on={!!settings.remind}
-            onChange={async (v) => {
-              setSettings({ remind: v });
-              if (v) { const r = await notify(tr("Нагадування увімкнено"), tr("Нагадаю, коли пора на тренування.")); setNoteMsg(r === 'ok' ? null : r === 'denied' ? tr("Сповіщення заборонені в налаштуваннях системи. Картка на головній однаково показуватиметься.") : tr("Тут системні сповіщення недоступні. Картка на головній однаково показуватиметься.")); }
-            }}
-          />
-          {settings.remind ? (
-            <>
-              <Text style={[st.label, { marginTop: 14 }]}>{tr("О котрій")}</Text>
-              <Seg items={[8, 12, 17, 19, 21].map((x) => ({ key: x, label: `${x}:00` }))} value={settings.remindHour ?? 18} onPick={(x) => setSettings({ remindHour: x })} />
-              <Text style={[st.label, { marginTop: 14 }]}>{tr("Після скількох днів без тренування")}</Text>
-              <Seg items={[1, 2, 3, 4].map((x) => ({ key: x, label: String(x) }))} value={settings.remindAfter ?? 2} onPick={(x) => setSettings({ remindAfter: x })} />
-            </>
-          ) : null}
-          {noteMsg ? <Text style={[st.sub, { color: noteMsg === tr("Пробне сповіщення надіслано.") ? colors.up : colors.gold, marginTop: 10 }]}>{noteMsg}</Text> : null}
-          <View style={{ marginTop: 16 }}><ReminderCard example /></View>
-          <Tap
-            onPress={async () => {
-              const t = dayTemplates[1] ?? dayTemplates[0];
-              const x = reminderText(`${t.short}: ${t.name}`, 3);
-              const r = await notify(x.title, x.body);
-              setNoteMsg(r === 'ok' ? tr("Пробне сповіщення надіслано.") : r === 'denied' ? tr("Сповіщення заборонені в налаштуваннях системи.") : tr("Тут системні сповіщення недоступні."));
-            }}
-            style={st.testBtn}
-            accessibilityRole="button"
-          >
-            <Text style={st.testText}>{tr("Надіслати пробне сповіщення")}</Text>
-          </Tap>
-        </View>
-
-        <SectionTitle>{tr("Мова й одиниці")}</SectionTitle>
-        <View style={st.group}>
-          <Text style={st.label}>{tr("Мова")}</Text>
-          <SegS items={LANGS} value={prefs.lang} onPick={(x) => x !== prefs.lang && setPrefs({ lang: x })} />
-          <Text style={[st.label, { marginTop: 18 }]}>{tr("Вага")}</Text>
-          <SegS items={[{ key: 'kg' as WeightUnit, label: tr("Кілограми") }, { key: 'lb' as WeightUnit, label: tr("Фунти") }]} value={prefs.weight} onPick={(x) => x !== prefs.weight && setPrefs({ weight: x })} />
-          <Text style={[st.label, { marginTop: 18 }]}>{tr("Довжина")}</Text>
-          <SegS items={[{ key: 'cm' as LengthUnit, label: tr("Сантиметри") }, { key: 'in' as LengthUnit, label: tr("Дюйми") }]} value={prefs.length} onPick={(x) => x !== prefs.length && setPrefs({ length: x })} />
-          <Text style={[st.sub, { marginTop: 12 }]}>{tr("Записи зберігаються в кілограмах і сантиметрах, тож перемикати можна будь-коли.")}</Text>
+        <SectionTitle>{tr("Застосунок")}</SectionTitle>
+        <View style={st.list}>
+          <Row icon="message" label={tr("Нагадування")} value={settings.remind ? `${settings.remindHour ?? 18}:00` : tr("вимкнено")} open={open === 'remind'} onPress={() => flip('remind')}>
+            <Toggle
+              label={tr("Нагадувати про тренування")}
+              hint={tr("Якщо кілька днів не тренувався, NextSet нагадає, який день наступний")}
+              on={!!settings.remind}
+              onChange={async (v) => {
+                setSettings({ remind: v });
+                if (v) { const r = await notify(tr("Нагадування увімкнено"), tr("Нагадаю, коли пора на тренування.")); setNoteMsg(r === 'ok' ? null : r === 'denied' ? tr("Сповіщення заборонені в налаштуваннях системи. Картка на головній однаково показуватиметься.") : tr("Тут системні сповіщення недоступні. Картка на головній однаково показуватиметься.")); }
+              }}
+            />
+            {settings.remind ? (
+              <>
+                <Text style={[st.label, { marginTop: 14 }]}>{tr("О котрій")}</Text>
+                <Seg items={[8, 12, 17, 19, 21].map((x) => ({ key: x, label: `${x}:00` }))} value={settings.remindHour ?? 18} onPick={(x) => setSettings({ remindHour: x })} />
+                <Text style={[st.label, { marginTop: 14 }]}>{tr("Після скількох днів без тренування")}</Text>
+                <Seg items={[1, 2, 3, 4].map((x) => ({ key: x, label: String(x) }))} value={settings.remindAfter ?? 2} onPick={(x) => setSettings({ remindAfter: x })} />
+              </>
+            ) : null}
+            {noteMsg ? <Text style={[st.sub, { color: noteMsg === tr("Пробне сповіщення надіслано.") ? colors.up : colors.gold, marginTop: 10 }]}>{noteMsg}</Text> : null}
+            <View style={{ marginTop: 16 }}><ReminderCard example /></View>
+            <Tap
+              onPress={async () => {
+                const t = dayTemplates[1] ?? dayTemplates[0];
+                const x = reminderText(`${t.short}: ${t.name}`, 3);
+                const r = await notify(x.title, x.body);
+                setNoteMsg(r === 'ok' ? tr("Пробне сповіщення надіслано.") : r === 'denied' ? tr("Сповіщення заборонені в налаштуваннях системи.") : tr("Тут системні сповіщення недоступні."));
+              }}
+              style={st.testBtn}
+              accessibilityRole="button"
+            >
+              <Text style={st.testText}>{tr("Надіслати пробне сповіщення")}</Text>
+            </Tap>
+          </Row>
+          <Row icon="note" label={tr("Мова")} value={LANGS.find((x) => x.key === prefs.lang)?.label} open={open === 'lang'} onPress={() => flip('lang')}>
+            <SegS items={LANGS} value={prefs.lang} onPick={(x) => x !== prefs.lang && setPrefs({ lang: x })} />
+          </Row>
+          <Row icon="scale" label={tr("Одиниці")} value={`${wUnit()} · ${lUnit()}`} last open={open === 'units'} onPress={() => flip('units')}>
+            <Text style={st.label}>{tr("Вага")}</Text>
+            <SegS items={[{ key: 'kg' as WeightUnit, label: tr("Кілограми") }, { key: 'lb' as WeightUnit, label: tr("Фунти") }]} value={prefs.weight} onPick={(x) => x !== prefs.weight && setPrefs({ weight: x })} />
+            <Text style={[st.label, { marginTop: 14 }]}>{tr("Довжина")}</Text>
+            <SegS items={[{ key: 'cm' as LengthUnit, label: tr("Сантиметри") }, { key: 'in' as LengthUnit, label: tr("Дюйми") }]} value={prefs.length} onPick={(x) => x !== prefs.length && setPrefs({ length: x })} />
+            <Text style={[st.sub, { marginTop: 12, marginBottom: 0 }]}>{tr("Записи зберігаються в кілограмах і сантиметрах, тож перемикати можна будь-коли.")}</Text>
+          </Row>
         </View>
 
         <SectionTitle>{tr("Про тебе")}</SectionTitle>
-        <View style={st.group}>
-          <Text style={st.label}>{tr("Зріст")}</Text>
-          <View style={st.inRow}>
-            <TextInput
-              value={h}
-              onChangeText={saveH}
-              placeholder={isIn() ? '70' : '180'}
-              placeholderTextColor={colors.faint}
-              keyboardType="decimal-pad"
-              style={st.inField}
-              accessibilityLabel={tr("Зріст")}
-            />
-            <Text style={st.inUnit}>{lUnit()}</Text>
-          </View>
-          {bmi ? (
-            <Text style={st.sub}>{tr("Індекс маси тіла {0} за останньою вагою {1} {2}", num(Math.round(bmi * 10) / 10), fmtW(bw!), wUnit())}</Text>
-          ) : (
-            <Text style={st.sub}>{tr("Разом з вагою тіла з розділу «Прогрес» покаже індекс маси тіла.")}</Text>
-          )}
+        <View style={st.list}>
+          <Row icon="user" label={tr("Зріст")} value={settings.heightCm ? `${num(toL(settings.heightCm))} ${lUnit()}` : tr("не вказано")} open={open === 'height'} onPress={() => flip('height')}>
+            <View style={st.inRow}>
+              <TextInput
+                value={h}
+                onChangeText={saveH}
+                placeholder={isIn() ? '70' : '180'}
+                placeholderTextColor={colors.faint}
+                keyboardType="decimal-pad"
+                style={st.inField}
+                accessibilityLabel={tr("Зріст")}
+              />
+              <Text style={st.inUnit}>{lUnit()}</Text>
+            </View>
+            {bmi ? (
+              <Text style={[st.sub, { marginBottom: 0 }]}>{tr("Індекс маси тіла {0} за останньою вагою {1} {2}", num(Math.round(bmi * 10) / 10), fmtW(bw!), wUnit())}</Text>
+            ) : (
+              <Text style={[st.sub, { marginBottom: 0 }]}>{tr("Разом з вагою тіла з розділу «Прогрес» покаже індекс маси тіла.")}</Text>
+            )}
+          </Row>
+          <Row icon="users" label={tr("Стать")} value={settings.sex === 'f' ? tr("Жінка") : tr("Чоловік")} last open={open === 'sex'} onPress={() => flip('sex')}>
+            <Text style={st.sub}>{tr("Потрібна для рівнів сили в «Прогресі»")}</Text>
+            <SegS items={[{ key: 'm' as const, label: tr("Чоловік") }, { key: 'f' as const, label: tr("Жінка") }]} value={settings.sex ?? 'm'} onPick={(x) => setSettings({ sex: x })} />
+          </Row>
         </View>
 
-        <Tap onPress={onData} style={[st.accRow, { marginTop: 26 }]} accessibilityRole="button">
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={st.accName}>{tr("Дані й копії")}</Text>
-            <Text style={st.accMeta} numberOfLines={2}>{tr("Резервна копія, відновлення, стирання записів")}</Text>
-          </View>
-          <Icon name="right" size={18} color={colors.faint} />
-        </Tap>
-        <Tap onPress={() => void writeToDev(acc.user?.email ?? null)} style={[st.accRow, { marginTop: 10 }]} accessibilityRole="button">
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={st.accName}>{tr("Написати розробнику")}</Text>
-            <Text style={st.accMeta} numberOfLines={2}>{tr("Знайшов помилку чи є ідея? Відкриється готовий лист розробнику.")}</Text>
-          </View>
-          <Icon name="right" size={18} color={colors.faint} />
-        </Tap>
-        <Text style={st.version}>NextSet · <Text style={{ textDecorationLine: 'underline' }} onPress={() => void Linking.openURL(PRIVACY_URL)} accessibilityRole="link">{tr("Політика конфіденційності")}</Text></Text>
-        <Text style={st.version}>{tr("Анімації вправ:")} <Text style={{ textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://gymvisual.com/')} accessibilityRole="link">© Gym visual</Text></Text>
+        <SectionTitle>{tr("Дані й допомога")}</SectionTitle>
+        <View style={st.list}>
+          <Row icon="download" label={tr("Дані й копії")} value={tr("копія, Excel")} onPress={onData} go />
+          <Row icon="send" label={tr("Написати розробнику")} onPress={() => void writeToDev(acc.user?.email ?? null)} go />
+          <Row icon="check" label={tr("Політика конфіденційності")} last onPress={() => void Linking.openURL(PRIVACY_URL)} go />
+        </View>
+        <Text style={st.version}>NextSet {APP_VERSION} · {tr("Анімації вправ:")} <Text style={{ textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://gymvisual.com/')} accessibilityRole="link">© Gym visual</Text></Text>
       </ScrollView>
     </View>
   );
@@ -193,6 +195,39 @@ async function writeToDev(email: string | null) {
   } catch {
     try { await nav.clipboard?.writeText(FEEDBACK_EMAIL); } catch { /* нема буфера */ }
   }
+}
+
+/** Кружок перемикача без власного натискання: тисне весь рядок */
+function Switch({ on }: { on: boolean }) {
+  return (
+    <View style={[st.sw, on && st.swOn]}>
+      <View style={[st.knob, on && st.knobOn]} />
+    </View>
+  );
+}
+
+/** Рядок налаштування: значок, назва, поточне значення; розкривається на місці */
+function Row({ icon, label, value, open, onPress, right, last, go, role, checked, children }: {
+  icon: React.ComponentProps<typeof Icon>['name']; label: string; value?: string; open?: boolean; onPress: () => void;
+  right?: React.ReactNode; last?: boolean; go?: boolean; role?: 'switch'; checked?: boolean; children?: React.ReactNode;
+}) {
+  return (
+    <View style={!last ? st.rowWrap : null}>
+      <Tap onPress={onPress} style={st.row} accessibilityRole={role ?? 'button'} accessibilityState={role ? { checked } : { expanded: !!open }} accessibilityLabel={value ? `${label}: ${value}` : label}>
+        <View style={[st.rowIcon, open && { backgroundColor: colors.accent }]}>
+          <Icon name={icon} size={17} color={open ? colors.onAccent : colors.ink} />
+        </View>
+        <Text style={st.rowLabel} numberOfLines={2}>{label}</Text>
+        {value ? <Text style={[st.rowValue, open && { color: colors.accent }]} numberOfLines={1}>{value}</Text> : null}
+        {right ?? (
+          <View style={{ transform: [{ rotate: go ? '0deg' : open ? '-90deg' : '90deg' }] }}>
+            <Icon name="right" size={16} color={colors.faint} />
+          </View>
+        )}
+      </Tap>
+      {open && children ? <View style={st.rowBody}>{children}</View> : null}
+    </View>
+  );
 }
 
 /** Перемикач увімкнено/вимкнено */
@@ -356,41 +391,6 @@ export function DataScreen({ onBack }: { onBack: () => void }) {
           <Text style={st.title}>{tr("Дані й копії")}</Text>
         </View>
 
-        {sync.connected || !acc.user ? (<>
-        <SectionTitle hint={sync.connected ? tr("увімкнено") : tr("старий спосіб")}>{tr("Синхронізація з GitHub")}</SectionTitle>
-        <Card style={st.card}>
-          {sync.connected ? (
-            <>
-              <Text style={st.p}>{tr("Репозиторій:")}{' '}{sync.repo}</Text>
-              <View style={st.msg}>
-                <Icon name={st0.state === 'error' ? 'x' : 'check'} size={16} color={st0.state === 'error' ? colors.down : colors.up} />
-                <Text style={[st.msgText, { color: st0.state === 'error' ? colors.down : colors.up }]}>{statusText}</Text>
-              </View>
-              <View style={st.btns}>
-                <Button kind="ghost" icon="repeat" label={tr("Синхронізувати зараз")} onPress={() => void sync.syncNow()} style={st.btn} />
-                <Button kind="ghost" label={tr("Відключити")} onPress={sync.disconnect} style={st.btn} />
-              </View>
-            </>
-          ) : (
-            <>
-              <Text style={st.p}>
-                
-                {tr("Записи зберігаються в твоєму приватному репозиторії й однакові на всіх пристроях. Токен лишається лише на цьому пристрої.")}
-              </Text>
-              <TextInput value={repo} onChangeText={setRepo} placeholder={tr("логін/pidkhid-data")} placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} style={st.field} accessibilityLabel={tr("Репозиторій")} />
-              <TextInput value={token} onChangeText={setToken} placeholder={tr("Токен доступу")} placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} secureTextEntry style={st.field} accessibilityLabel={tr("Токен")} />
-              {syncMsg && (
-                <View style={st.msg}>
-                  <Icon name="x" size={16} color={colors.down} />
-                  <Text style={[st.msgText, { color: colors.down }]}>{syncMsg}</Text>
-                </View>
-              )}
-              <Button label={busyConnect ? tr("Перевіряю…") : tr("Підключити")} onPress={connect} disabled={busyConnect || !repo.trim() || !token.trim()} style={{ marginTop: 12, height: 48 }} />
-            </>
-          )}
-        </Card>
-        </>) : null}
-
         <SectionTitle hint={tr("{0} тренувань, {1} записів вправ", workouts.length, sessions.length)}>{tr("Копія даних")}</SectionTitle>
         <Card style={st.card}>
           <Text style={st.p}>
@@ -435,6 +435,41 @@ export function DataScreen({ onBack }: { onBack: () => void }) {
             </>
           )}
         </Card>
+
+        {sync.connected || !acc.user ? (<>
+        <SectionTitle hint={sync.connected ? tr("увімкнено") : tr("старий спосіб")}>{tr("Синхронізація з GitHub")}</SectionTitle>
+        <Card style={st.card}>
+          {sync.connected ? (
+            <>
+              <Text style={st.p}>{tr("Репозиторій:")}{' '}{sync.repo}</Text>
+              <View style={st.msg}>
+                <Icon name={st0.state === 'error' ? 'x' : 'check'} size={16} color={st0.state === 'error' ? colors.down : colors.up} />
+                <Text style={[st.msgText, { color: st0.state === 'error' ? colors.down : colors.up }]}>{statusText}</Text>
+              </View>
+              <View style={st.btns}>
+                <Button kind="ghost" icon="repeat" label={tr("Синхронізувати зараз")} onPress={() => void sync.syncNow()} style={st.btn} />
+                <Button kind="ghost" label={tr("Відключити")} onPress={sync.disconnect} style={st.btn} />
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={st.p}>
+                
+                {tr("Записи зберігаються в твоєму приватному репозиторії й однакові на всіх пристроях. Токен лишається лише на цьому пристрої.")}
+              </Text>
+              <TextInput value={repo} onChangeText={setRepo} placeholder={tr("логін/pidkhid-data")} placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} style={st.field} accessibilityLabel={tr("Репозиторій")} />
+              <TextInput value={token} onChangeText={setToken} placeholder={tr("Токен доступу")} placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} secureTextEntry style={st.field} accessibilityLabel={tr("Токен")} />
+              {syncMsg && (
+                <View style={st.msg}>
+                  <Icon name="x" size={16} color={colors.down} />
+                  <Text style={[st.msgText, { color: colors.down }]}>{syncMsg}</Text>
+                </View>
+              )}
+              <Button label={busyConnect ? tr("Перевіряю…") : tr("Підключити")} onPress={connect} disabled={busyConnect || !repo.trim() || !token.trim()} style={{ marginTop: 12, height: 48 }} />
+            </>
+          )}
+        </Card>
+        </>) : null}
 
         {!demo && (
           <View style={{ paddingHorizontal: 20, marginTop: 34 }}>
@@ -482,7 +517,14 @@ const st = StyleSheet.create({
   label: { color: colors.ink, fontSize: 15, fontWeight: '800', marginBottom: 10 },
   sub: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: -4, marginBottom: 10 },
   sep: { height: 1, backgroundColor: colors.line, marginVertical: 16 },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 16 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 14 },
+  list: { marginHorizontal: 16, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair, overflow: 'hidden' },
+  rowWrap: { borderBottomWidth: 1, borderBottomColor: colors.hair },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingHorizontal: 14, paddingVertical: 10 },
+  rowIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: colors.surfaceHi, alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 15, fontWeight: '700' },
+  rowValue: { color: colors.muted, fontSize: 15, fontWeight: '700', maxWidth: '42%' },
+  rowBody: { paddingHorizontal: 14, paddingBottom: 16, paddingTop: 2 },
   toggleLabel: { color: colors.ink, fontSize: 15, fontWeight: '700', marginBottom: 6 },
   sw: { width: 50, height: 30, borderRadius: 15, backgroundColor: colors.surfaceHi, padding: 3, justifyContent: 'center' },
   swOn: { backgroundColor: colors.up },
@@ -509,7 +551,7 @@ const st = StyleSheet.create({
   },
   field: { height: 46, borderRadius: 12, backgroundColor: colors.surfaceHi, color: colors.ink, paddingHorizontal: 14, fontSize: 15, marginTop: 10 },
   erase: { color: colors.down, fontSize: 14 },
-  version: { color: colors.faint, fontSize: 12, paddingHorizontal: 20, marginTop: 28 },
+  version: { color: colors.faint, fontSize: 12, paddingHorizontal: 20, marginTop: 22, textAlign: 'center' },
   accRow: {
     flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 16, padding: 16, borderRadius: 22,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair,
