@@ -11,7 +11,8 @@ import { ProgressChart } from '../components/ProgressChart';
 import { AchievementsCard, BalanceCard, DeloadCard, GoalsCard, YearCard } from '../components/ProgressPlus';
 import { VolumeCard } from '../components/VolumeCard';
 import { IndexHero, Verdicts } from '../components/ProgressHero';
-import { buildVerdicts, strengthIndex } from '../progressIndex';
+import { buildVerdicts, groupChanges, strengthIndex, trainingStatus } from '../progressIndex';
+import { GroupDrivers, RecoveryCard } from '../components/ProgressExtras';
 import { cardioMinutes } from '../components/Cardio';
 import { Button, Card, Delta, Header, SectionTitle, Segmented, Tap } from '../components/ui';
 import { ExerciseArt, ExerciseHowTo, ExerciseMuscles, ExerciseThumb } from '../components/ExerciseArt';
@@ -45,6 +46,7 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
   // з Качка на головному відкриваємо одразу нагороди
   const [tab, setTab] = useState<TabId>(() => (takeProgressFocus() === 'ach' ? 'awards' : 'overview'));
   const [gFilter, setGFilter] = useState<string>('all');
+  const [period, setPeriod] = useState<'7' | '30' | '90' | '365'>('30');
   const [showAll, setShowAll] = useState(false);
   const today = toDateKey();
 
@@ -81,8 +83,9 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
 
   /** Останні 30 днів проти попередніх 30 */
   const compare = useMemo(() => {
-    const a = toDateKey(addDays(new Date(), -29));
-    const b = toDateKey(addDays(new Date(), -59));
+    const days = Number(period);
+    const a = toDateKey(addDays(new Date(), -(days - 1)));
+    const b = toDateKey(addDays(new Date(), -(days * 2 - 1)));
     const sum = (from: string, to: string) => {
       const ss = sessions.filter((s) => s.date >= from && s.date <= to);
       return {
@@ -93,9 +96,9 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
         cardio: cardioMinutes(activities, from, to),
       };
     };
-    const prevTo = toDateKey(addDays(new Date(), -30));
+    const prevTo = toDateKey(addDays(new Date(), -days));
     return { now: sum(a, today), prev: sum(b, prevTo), hasPrev: sessions.some((s) => s.date < a) };
-  }, [sessions, workouts, activities, today]);
+  }, [sessions, workouts, activities, today, period]);
 
   /** 8 тижнів: скільки тренувань і яких */
   const weeks = useMemo(() => {
@@ -120,6 +123,8 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
     }),
     [items, sessions, workouts, settings.weeklyGoal, index, exerciseById],
   );
+  const status = useMemo(() => trainingStatus({ index, sessions, workouts, weeklyGoal: settings.weeklyGoal }), [index, sessions, workouts, settings.weeklyGoal]);
+  const drivers = useMemo(() => groupChanges(sessions, (id) => exerciseById(id)?.group), [sessions, exerciseById]);
   const prs = useMemo(() => {
     const seen = new Set<string>();
     return computePRs(sessions).filter((r) => (seen.has(r.exerciseId) ? false : (seen.add(r.exerciseId), true))).slice(0, 8);
@@ -156,7 +161,14 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
   const overview = (
     <>
       {/* 1. Як тренуєшся */}
-      <SectionTitle hint={tr("30 днів")} style={wide ? st.secWide : undefined}>{tr("Як тренуєшся")}</SectionTitle>
+      <SectionTitle hint={tr("проти попередніх")} style={wide ? st.secWide : undefined}>{tr("Як тренуєшся")}</SectionTitle>
+      <View style={[{ marginBottom: 10 }, !wide && { marginHorizontal: 16 }, wide && { maxWidth: 460 }]}>
+        <Segmented
+          options={[{ id: '7', label: tr("7 днів") }, { id: '30', label: tr("30 днів") }, { id: '90', label: tr("90 днів") }, { id: '365', label: tr("Рік") }]}
+          value={period}
+          onChange={setPeriod}
+        />
+      </View>
       <View style={[st.cmpRow, st.panel, wide && st.flat, wide && st.kpiWide]}>
         <Cmp label={tr("тренувань")} now={n.workouts} prev={p.workouts} show={compare.hasPrev} />
         <Cmp label={tr("робочих підходів")} now={n.sets} prev={p.sets} show={compare.hasPrev} />
@@ -293,13 +305,21 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
 
         {tab === 'overview' ? (
           <View style={wide ? { paddingHorizontal: 28 } : undefined}>
-            <IndexHero index={index} style={wide ? { marginHorizontal: 0 } : undefined} />
+            <IndexHero index={index} status={status} style={wide ? { marginHorizontal: 0 } : undefined} />
+            {drivers.length > 1 ? (
+              <>
+                <SectionTitle hint={tr("за 4 тижні")} style={wide ? st.secWide : undefined}>{tr("Що рухає індекс")}</SectionTitle>
+                <GroupDrivers list={drivers} style={wide ? { marginHorizontal: 0 } : undefined} />
+              </>
+            ) : null}
             {verdicts.length ? (
               <>
                 <SectionTitle hint={tr("за твоїми записами")} style={wide ? st.secWide : undefined}>{tr("Що робити далі")}</SectionTitle>
                 <Verdicts list={verdicts} onOpenExercise={onOpenExercise} style={wide ? { marginHorizontal: 0 } : undefined} />
               </>
             ) : null}
+            <SectionTitle hint={tr("зараз")} style={wide ? st.secWide : undefined}>{tr("Відновлення м’язів")}</SectionTitle>
+            <RecoveryCard style={wide ? { marginHorizontal: 0 } : undefined} />
             {overview}
             {weeksEl}
             <DeloadCard flat={wide} />
@@ -451,7 +471,7 @@ function Cmp({ label, now, prev, show, gold }: { label: string; now: number; pre
       <Text style={st.cmpLabel}>{label}</Text>
       {show && (
         <Text style={[st.cmpDelta, { color: d > 0 ? colors.up : d < 0 ? colors.down : colors.faint }]}>
-          {d > 0 ? tr("▲ на {0} більше", fmtNum(d)) : d < 0 ? tr("▼ на {0} менше", fmtNum(-d)) : tr("як минулого місяця")}
+          {d > 0 ? tr("▲ на {0} більше", fmtNum(d)) : d < 0 ? tr("▼ на {0} менше", fmtNum(-d)) : tr("без змін")}
         </Text>
       )}
     </View>
@@ -538,6 +558,15 @@ export function ExerciseScreen({ exerciseId, onBack, onOpenDay }: { exerciseId: 
   const rmS = hist.reduce<Session | undefined>((b, s) => (!b || best1RM(s.sets) > best1RM(b.sets) ? s : b), undefined);
 
   const showMetrics = usesWeight && !ex.timed;
+  // найбільша вага, з якою зроблено щонайменше стільки повторів
+  const repBests = [1, 3, 5, 8, 10, 12, 15]
+    .map((n) => {
+      let w = 0;
+      let date = '';
+      for (const h of hist) for (const x of workSets(h.sets)) if (x.reps >= n && x.weight > w) { w = x.weight; date = h.date; }
+      return { n, w, date };
+    })
+    .filter((b, i, all) => b.w > 0 && (i === all.length - 1 || all[i + 1].w < b.w || all[i + 1].w === 0) );
   const metric = (s: Session) =>
     metricId === '1rm' && showMetrics ? toW(best1RM(s.sets)) : metricId === 'volume' && showMetrics ? Math.round(toV(volume(s.sets))) : usesWeight ? toW(base(s)) : base(s);
   const chartUnit = metricId === 'weight' || !showMetrics ? unit : tr("кг");
@@ -596,6 +625,21 @@ export function ExerciseScreen({ exerciseId, onBack, onOpenDay }: { exerciseId: 
             )}
           </View>
         )}
+
+        {showMetrics && repBests.length > 1 ? (
+          <View style={{ paddingHorizontal: 20, marginTop: 14, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
+            <Text style={st.musclesTitle}>{tr("Кращі підходи за повторами")}</Text>
+            <View style={st.repRow}>
+              {repBests.map((b) => (
+                <View key={b.n} style={st.repTile}>
+                  <Text style={st.repN}>{b.n === 1 ? tr("1 повтор") : tr("{0}+ повт.", b.n)}</Text>
+                  <Text style={st.repW}>{fmtW(b.w)}<Text style={st.recUnit}> {tr("кг")}</Text></Text>
+                  <Text style={st.repD}>{formatDayShort(b.date)}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         {notes[exerciseId] ? (
           <Card style={[st.card, { marginTop: 12, flexDirection: 'row', gap: 10 }]}>
@@ -658,6 +702,11 @@ const st = StyleSheet.create({
   gChips: { gap: 8, paddingVertical: 12 },
   gChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair },
   gChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  repRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  repTile: { flexGrow: 1, flexBasis: 96, padding: 12, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  repN: { color: colors.muted, fontSize: 12, fontWeight: '700' },
+  repW: { color: colors.ink, fontFamily: fonts.display, fontSize: 22, marginTop: 2 },
+  repD: { color: colors.faint, fontSize: 11, marginTop: 2 },
   tabChip: { height: 40, paddingHorizontal: 14, borderRadius: 20 },
   tabText: { fontSize: 15 },
   gChipText: { color: colors.ink, fontSize: 13, fontWeight: '700' },

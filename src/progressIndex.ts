@@ -14,17 +14,33 @@ export type StrengthIndex = {
   exercises: number;
 };
 
+type Pt = { date: string; v: number };
+
+/** Значення вправи на дату: кращий із двох останніх записів (один слабкий день не валить індекс) */
+function at(l: Pt[], to: string): number | null {
+  let i = -1;
+  for (let k = 0; k < l.length && l[k].date <= to; k++) i = k;
+  if (i < 0) return null;
+  return Math.max(l[i].v, i > 0 ? l[i - 1].v : 0);
+}
+
+/** Історія розрахункового максимуму по кожній вправі з вагою, від старих до нових */
+function series(sessions: Session[]): Map<string, Pt[]> {
+  const by = new Map<string, Pt[]>();
+  for (const s of sessions) {
+    const v = best1RM(s.sets);
+    if (v > 0) by.set(s.exerciseId, [...(by.get(s.exerciseId) ?? []), { date: s.date, v }]);
+  }
+  for (const l of by.values()) l.sort((a, b) => (a.date < b.date ? -1 : 1));
+  return by;
+}
+
 /**
  * Індекс сили: 100 на старті, далі щотижня множиться на середню зміну розрахункового максимуму
  * в усіх вправах з вагою. Нова вправа індекс не збиває: вона починає впливати з другого свого тижня.
  */
 export function strengthIndex(sessions: Session[], now: Date = new Date()): StrengthIndex | null {
-  const by = new Map<string, { date: string; v: number }[]>();
-  for (const s of sessions) {
-    const v = best1RM(s.sets);
-    if (v > 0) by.set(s.exerciseId, [...(by.get(s.exerciseId) ?? []), { date: s.date, v }]);
-  }
-  const lists = [...by.values()].map((l) => l.sort((a, b) => (a.date < b.date ? -1 : 1)));
+  const lists = [...series(sessions).values()];
   if (!lists.length) return null;
   const first = lists.reduce((m, l) => (l[0].date < m ? l[0].date : m), '9999');
   const start = weekStart(new Date(`${first}T12:00:00`));
@@ -32,13 +48,6 @@ export function strengthIndex(sessions: Session[], now: Date = new Date()): Stre
   const weeks = Math.round((end.getTime() - start.getTime()) / (7 * 864e5)) + 1;
   if (weeks < 2) return null;
 
-  // значення вправи на кінець тижня: кращий із двох останніх записів (один слабкий день не валить індекс)
-  const at = (l: { date: string; v: number }[], to: string): number | null => {
-    let i = -1;
-    for (let k = 0; k < l.length && l[k].date <= to; k++) i = k;
-    if (i < 0) return null;
-    return Math.max(l[i].v, i > 0 ? l[i - 1].v : 0);
-  };
   const points: number[] = [100];
   let prev = lists.map((l) => at(l, toDateKey(addDays(start, 6))));
   for (let w = 1; w < weeks; w++) {
@@ -160,4 +169,56 @@ export function buildVerdicts(o: {
   }
 
   return out.slice(0, 3);
+}
+
+export type GroupChange = { g: GroupId; name: string; pct: number; n: number };
+
+/** Що рухає індекс: на скільки відсотків за 4 тижні змінилася сила в кожній групі м'язів */
+export function groupChanges(sessions: Session[], groupOf: (id: string) => GroupId | undefined, now: Date = new Date()): GroupChange[] {
+  const today = toDateKey(now);
+  const back = toDateKey(addDays(now, -28));
+  const acc = new Map<GroupId, number[]>();
+  for (const [id, l] of series(sessions)) {
+    const g = groupOf(id);
+    const cur = at(l, today);
+    const old = at(l, back);
+    // вправа, яку не робили останні 6 тижнів, уже нічого не каже про теперішню силу
+    if (!g || !cur || !old || l[l.length - 1].date < toDateKey(addDays(now, -42))) continue;
+    acc.set(g, [...(acc.get(g) ?? []), cur / old]);
+  }
+  return groups
+    .filter((x) => acc.has(x.id))
+    .map((x) => {
+      const r = acc.get(x.id)!;
+      return { g: x.id, name: x.name, n: r.length, pct: Math.round((r.reduce((a, b) => a + b, 0) / r.length - 1) * 1000) / 10 };
+    });
+}
+
+export type Status = { id: 'start' | 'pause' | 'grow' | 'hold' | 'drop' | 'irregular'; word: string; why: string; tone: 'good' | 'calm' | 'warn' };
+
+/** Одне слово про те, що зараз відбувається, і причина поруч із ним */
+export function trainingStatus(o: { index: StrengthIndex | null; sessions: Session[]; workouts: Workout[]; weeklyGoal: number; now?: Date }): Status | null {
+  const now = o.now ?? new Date();
+  if (!o.sessions.length) return null;
+  const last = o.sessions.reduce((m, s) => (s.date > m ? s.date : m), '');
+  const daysOff = Math.round((new Date(`${toDateKey(now)}T12:00:00`).getTime() - new Date(`${last}T12:00:00`).getTime()) / 864e5);
+  const from14 = toDateKey(addDays(now, -13));
+  const done = new Set(o.sessions.filter((s) => s.date >= from14).map((s) => s.date)).size;
+  if (daysOff >= 10) {
+    return { id: 'pause', tone: 'warn', word: tr("Пауза"), why: tr("Останнє тренування було {0} дн. тому. Перше після паузи зроби на 10 % легшим, сила повернеться швидко.", daysOff) };
+  }
+  if (!o.index || o.index.d30 === null) {
+    return { id: 'start', tone: 'calm', word: tr("Розгін"), why: tr("Перші тижні індекс збирає точку відліку. Тренуйся як звик, порівняння з'явиться на п'ятому тижні.") };
+  }
+  const d = o.index.d30;
+  if (d >= 2) {
+    return { id: 'grow', tone: 'good', word: tr("Ростеш"), why: tr("Сила +{0} за 4 тижні, {1} тренувань за останні два. Нічого не міняй.", d, done) };
+  }
+  if (d <= -3) {
+    return { id: 'drop', tone: 'warn', word: tr("Спад"), why: tr("Індекс {0} за 4 тижні. Найчастіше причина в недосипі або в завеликому навантаженні: зроби легший тиждень.", d) };
+  }
+  if (o.weeklyGoal > 0 && done < o.weeklyGoal * 2 * 0.6) {
+    return { id: 'irregular', tone: 'warn', word: tr("Нерегулярно"), why: tr("За два тижні {0} з {1} тренувань. Сила тримається, але без регулярності не росте.", done, o.weeklyGoal * 2) };
+  }
+  return { id: 'hold', tone: 'calm', word: tr("Тримаєш форму"), why: tr("Сила на місці при регулярних тренуваннях. Щоб рости, додавай повтор або крок ваги там, де підходи даються легко.") };
 }

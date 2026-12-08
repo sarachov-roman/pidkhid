@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Icon, IconName } from './Icon';
 import { Tap } from './ui';
-import { StrengthIndex, Verdict } from '../progressIndex';
+import { Status, StrengthIndex, Verdict } from '../progressIndex';
 import { alpha, colors, fonts } from '../theme';
 import { tr } from '../i18n';
 
@@ -34,13 +34,19 @@ function Spark({ points }: { points: number[] }) {
   );
 }
 
-export function IndexHero({ index, style }: { index: StrengthIndex | null; style?: any }) {
+export function IndexHero({ index, status, style }: { index: StrengthIndex | null; status?: Status | null; style?: any }) {
   const [how, setHow] = useState(false);
   if (!index) {
     return (
       <View style={[st.hero, style]}>
         <Text style={st.cap}>{tr("Індекс сили")}</Text>
         <Text style={st.wait}>{tr("З'явиться після другого тижня тренувань з вагою: тоді буде з чим порівнювати.")}</Text>
+        {status ? (
+          <View style={st.status}>
+            <View style={[st.dot, { backgroundColor: TONE[status.tone] }]} />
+            <Text style={st.statusText}><Text style={{ color: TONE[status.tone], fontWeight: '800' }}>{status.word}.</Text> {status.why}</Text>
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -66,6 +72,12 @@ export function IndexHero({ index, style }: { index: StrengthIndex | null; style
           </Text>
         </View>
       </View>
+      {status ? (
+        <View style={st.status}>
+          <View style={[st.dot, { backgroundColor: TONE[status.tone] }]} />
+          <Text style={st.statusText}><Text style={{ color: TONE[status.tone], fontWeight: '800' }}>{status.word}.</Text> {status.why}</Text>
+        </View>
+      ) : null}
       <Spark points={index.points} />
       <Tap onPress={() => setHow((v) => !v)} style={st.howBtn} accessibilityRole="button">
         <Text style={st.howText}>{tr("Як це рахується")}</Text>
@@ -79,6 +91,8 @@ export function IndexHero({ index, style }: { index: StrengthIndex | null; style
     </View>
   );
 }
+
+const TONE = { good: colors.accent, calm: colors.ink, warn: '#FFB020' } as const;
 
 const ICONS: Record<Verdict['kind'], IconName> = { stall: 'repeat', muscle: 'layers', regular: 'zap', drop: 'down', grow: 'star' };
 
@@ -119,6 +133,9 @@ const st = StyleSheet.create({
   delta: { height: 30, paddingHorizontal: 12, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   deltaText: { fontSize: 13, fontWeight: '800' },
   since: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  status: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: 6, marginBottom: 4 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 7 },
+  statusText: { flex: 1, color: colors.muted, fontSize: 14, lineHeight: 20 },
   wait: { color: colors.muted, fontSize: 15, lineHeight: 21, marginTop: 8, marginBottom: 6 },
   howBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 36, alignSelf: 'flex-start' },
   howText: { color: colors.faint, fontSize: 12, fontWeight: '700' },
