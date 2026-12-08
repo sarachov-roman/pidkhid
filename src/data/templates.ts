@@ -56,7 +56,7 @@ export const defaultTemplates: DayTemplate[] = [
     id: 'd1',
     short: tr("День 1"),
     name: tr("Верх грудей + ширина спини"),
-    color: '#D4FF2A',
+    color: '#D8B25A',
     blocks: [
       { title: tr("Верх грудей"), ids: ['incline', 'incline-db', 'smith-incline', 'incline-machine', 'incline-flyes', 'crossover-low', 'pec-deck'] },
       { title: tr("Ширина спини"), ids: ['lat-pulldown', 'pullup', 'lat-narrow', 'lat-reverse', 'lat-single', 'hammer-pulldown', 'machine-pullover', 'assisted-pullup', 'chinup', 'straight-pulldown', 'db-row'] },
@@ -125,13 +125,13 @@ export function isProgram(x: unknown): x is DayTemplate[] {
 }
 
 /** Кольори для днів у редакторі програми */
-export const programColors = ['#D4FF2A', '#FFFFFF', '#3DD9FF', '#FF4D3D', '#B4A2FF', '#8E8E93', '#FFB020'];
+export const programColors = ['#D8B25A', '#FFFFFF', '#3DD9FF', '#FF4D3D', '#B4A2FF', '#8E8E93', '#FFB020'];
 
 /** Старі кольори з минулих версій → нові */
 const legacy: Record<string, string> = {
-  '#FF9F0A': '#D4FF2A', '#FF375F': '#FFFFFF', '#0A84FF': '#3DD9FF', '#30D158': '#FF4D3D', '#BF5AF2': '#B4A2FF', '#64D2FF': '#8E8E93', '#FFD60A': '#FFB020',
-  '#EDB519': '#D4FF2A', '#D7332B': '#FFFFFF', '#2160C4': '#3DD9FF', '#33D17A': '#FF4D3D', '#B08CFF': '#B4A2FF', '#FF8A3D': '#D4FF2A', '#2EC4D6': '#8E8E93', '#2F8F50': '#FF4D3D',
-  '#D4A84B': '#D4FF2A', '#C9784A': '#FFFFFF', '#7FAF8E': '#3DD9FF', '#EDE6D6': '#FF4D3D', '#5E9C9A': '#8E8E93', '#B9A27A': '#B4A2FF', '#8C9A8E': '#8E8E93',
+  '#FF9F0A': '#D8B25A', '#FF375F': '#FFFFFF', '#0A84FF': '#3DD9FF', '#30D158': '#FF4D3D', '#BF5AF2': '#B4A2FF', '#64D2FF': '#8E8E93', '#FFD60A': '#FFB020',
+  '#EDB519': '#D8B25A', '#D7332B': '#FFFFFF', '#2160C4': '#3DD9FF', '#33D17A': '#FF4D3D', '#B08CFF': '#B4A2FF', '#FF8A3D': '#D8B25A', '#2EC4D6': '#8E8E93', '#2F8F50': '#FF4D3D',
+  '#D4A84B': '#D8B25A', '#C9784A': '#FFFFFF', '#7FAF8E': '#3DD9FF', '#EDE6D6': '#FF4D3D', '#5E9C9A': '#8E8E93', '#B9A27A': '#B4A2FF', '#8C9A8E': '#8E8E93',
 };
 
 /** Для днів, що не схожі на жоден із трьох */

@@ -2,23 +2,23 @@
 // Найбільші групи м'язів отримують "найважчий" колір.
 
 export const colors = {
-  bg: '#050505',
-  surface: 'rgba(255,255,255,0.045)',
-  surfaceHi: 'rgba(255,255,255,0.09)',
-  line: 'rgba(255,255,255,0.09)',
-  hair: 'rgba(255,255,255,0.06)',
-  ink: '#FFFFFF',
-  muted: '#A3A3A8',
-  faint: '#5F5F66',
+  bg: '#0C0A07',
+  surface: 'rgba(243,232,210,0.05)',
+  surfaceHi: 'rgba(243,232,210,0.10)',
+  line: 'rgba(216,178,90,0.22)',
+  hair: 'rgba(216,178,90,0.14)',
+  ink: '#F3EADB',
+  muted: '#B5A98F',
+  faint: '#6F6652',
   /** Ріст і «готово» — той самий неон, щоб не було строкатості */
-  up: '#D4FF2A',
-  down: '#FF3B30',
+  up: '#D8B25A',
+  down: '#C8452F',
   /** Рекорди теж неоном */
-  gold: '#D4FF2A',
+  gold: '#D8B25A',
   /** Фірмовий акцент: неоновий салатовий */
-  accent: '#D4FF2A',
+  accent: '#D8B25A',
   /** Чорний текст на неоні */
-  onAccent: '#000000',
+  onAccent: '#1A1408',
 };
 import { tr } from './i18n';
 
@@ -27,13 +27,13 @@ export const radius = { s: 12, m: 14, l: 20, xl: 26 };
 export type GroupId = 'legs' | 'back' | 'chest' | 'shoulders' | 'arms' | 'core' | 'neck';
 
 export const groups: { id: GroupId; name: string; color: string; plate: string }[] = [
-  { id: 'legs', name: tr("Ноги"), color: '#D4FF2A', plate: '25' },
-  { id: 'back', name: tr("Спина"), color: '#D4FF2A', plate: '20' },
-  { id: 'chest', name: tr("Груди"), color: '#D4FF2A', plate: '15' },
-  { id: 'shoulders', name: tr("Плечі"), color: '#D4FF2A', plate: '10' },
-  { id: 'arms', name: tr("Руки"), color: '#D4FF2A', plate: '5' },
-  { id: 'core', name: tr("Прес"), color: '#D4FF2A', plate: '2.5' },
-  { id: 'neck', name: tr("Шия"), color: '#D4FF2A', plate: '1.25' },
+  { id: 'legs', name: tr("Ноги"), color: '#D8B25A', plate: '25' },
+  { id: 'back', name: tr("Спина"), color: '#D8B25A', plate: '20' },
+  { id: 'chest', name: tr("Груди"), color: '#D8B25A', plate: '15' },
+  { id: 'shoulders', name: tr("Плечі"), color: '#D8B25A', plate: '10' },
+  { id: 'arms', name: tr("Руки"), color: '#D8B25A', plate: '5' },
+  { id: 'core', name: tr("Прес"), color: '#D8B25A', plate: '2.5' },
+  { id: 'neck', name: tr("Шия"), color: '#D8B25A', plate: '1.25' },
 ];
 
 export const groupById = (id: GroupId) => groups.find((g) => g.id === id) ?? groups[0];

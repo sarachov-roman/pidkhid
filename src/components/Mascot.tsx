@@ -3,8 +3,8 @@ import React from 'react';
 import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { tr } from '../i18n';
 
-const BODY = '#D4FF2A';
-const SHADE = '#A9D400';
+const BODY = '#D8B25A';
+const SHADE = '#A8842F';
 const BEAK = '#FF8A3D';
 const GOLD = '#FFC233';
 
@@ -21,6 +21,10 @@ export const UNLOCKS: { at: number; name: string }[] = [
   { at: 45, name: 'Корона' },
   { at: 60, name: 'Сяйво' },
 ];
+
+/** Римські ранги за рівнем: від новобранця до Цезаря */
+export const RANKS = ['Тирон', 'Легіонер', 'Декан', 'Опціон', 'Центуріон', 'Примипіл', 'Трибун', 'Легат', 'Консул', 'Цезар'];
+export const rankOf = (n: number) => tr(RANKS[Math.max(0, Math.min(RANKS.length - 1, n - 1))]);
 
 /** Рівень = скільки речей уже відкрито */
 export const levelOf = (k: number) => {

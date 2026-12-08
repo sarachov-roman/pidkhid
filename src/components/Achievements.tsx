@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card, SectionTitle, Tap } from './ui';
 import { Icon, IconName } from './Icon';
-import { levelOf, Mascot, UNLOCKS } from './Mascot';
+import { levelOf, Mascot, rankOf, UNLOCKS } from './Mascot';
 import { dayTemplates } from '../data/templates';
 import { Session, useStore } from '../store';
 import { alpha, colors, fonts } from '../theme';
@@ -24,7 +24,7 @@ export type Ach = {
 export type MonthCh = { key: string; kind: 'wk' | 'ton' | 'sets' | 'pr'; target: number; value: number; ok: boolean; current: boolean; first: boolean };
 
 /** Бронза, срібло, золото, вольт, діамант */
-export const TIER_C = ['#CD7F32', '#D9DEE3', '#FFC93C', '#D4FF2A', '#3DD9FF'];
+export const TIER_C = ['#CD7F32', '#D9DEE3', '#FFC93C', '#D8B25A', '#3DD9FF'];
 const TIER_N = ['Бронза', 'Срібло', 'Золото', 'Вольт', 'Діамант'];
 
 const CATS: { id: string; name: string }[] = [
@@ -515,7 +515,7 @@ export function MascotBadge({ onPress, size = 58 }: { onPress: () => void; size?
   return (
     <Tap onPress={onPress} style={[st.mBadge, { width: size + 14, height: size + 14, borderRadius: (size + 14) / 2 }]} accessibilityRole="button" accessibilityLabel={tr("Досягнення: рівень {0}", lv.n)}>
       <Mascot k={k} size={size} />
-      <View style={st.mLvl}><Text style={st.mLvlText}>{tr("рів. {0}", lv.n)}</Text></View>
+      <View style={st.mLvl}><Text style={st.mLvlText}>{rankOf(lv.n)}</Text></View>
       {fresh ? <View style={st.mDot} /> : null}
     </Tap>
   );
@@ -535,7 +535,7 @@ const st = StyleSheet.create({
   catN: { color: colors.faint, fontSize: 12, fontWeight: '700' },
   mBadge: { alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.accent, 0.08), borderWidth: 1, borderColor: alpha(colors.accent, 0.4), shadowColor: colors.accent, shadowOpacity: 0.55, shadowRadius: 16, shadowOffset: { width: 0, height: 0 } },
   mLvl: { position: 'absolute', bottom: -6, alignSelf: 'center', minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg },
-  mLvlText: { color: '#000', fontSize: 11, fontWeight: '900' },
+  mLvlText: { color: '#1A1408', fontSize: 10, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.5 },
   mDot: { position: 'absolute', top: 2, right: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#FF4D3D', borderWidth: 2, borderColor: colors.bg },
   stageAt: { color: colors.faint, fontSize: 9, fontWeight: '700' },
   hero: { gap: 16, alignItems: 'center', paddingBottom: 16, marginBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },

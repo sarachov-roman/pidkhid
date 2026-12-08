@@ -13,7 +13,7 @@ export type Program = {
   days: DayTemplate[];
 };
 
-const C = ['#D4FF2A', '#FFFFFF', '#3DD9FF', '#FF4D3D', '#B4A2FF'];
+const C = ['#D8B25A', '#FFFFFF', '#3DD9FF', '#FF4D3D', '#B4A2FF'];
 const day = (id: string, n: number, name: string, blocks: Block[]): DayTemplate => ({
   id, short: tr("День {0}", n), name, color: C[(n - 1) % C.length], blocks,
 });

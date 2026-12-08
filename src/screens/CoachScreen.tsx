@@ -114,7 +114,7 @@ export function CoachScreen({ onAccount }: { onAccount: () => void }) {
     return (
       <ScrollView contentContainerStyle={phone ? { paddingTop: insets.top + 16, paddingBottom: 28, paddingHorizontal: 16, width: '100%', maxWidth: 560, alignSelf: 'center' } : { paddingTop: 30, paddingBottom: 56, paddingHorizontal: 28 }}>
         <View style={[k.hero, phone && kq.hero]}>
-          <SoftGlow color="#D4FF2A" cx="90%" cy="-10%" r="100%" opacity={0.35} />
+          <SoftGlow color="#D8B25A" cx="90%" cy="-10%" r="100%" opacity={0.35} />
           <SoftGlow color="#FFFFFF" cx="0%" cy="110%" r="80%" opacity={0.25} />
           <Text style={k.cap}>{tr("Режим тренера")}</Text>
           <Text style={[k.heroTitle, phone && kq.heroTitle]}>{tr("Веди учнів у NextSet")}</Text>

@@ -126,7 +126,7 @@ export async function drawMonthCard(s: MonthStats, who?: string): Promise<HTMLCa
 
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, W, H);
-  glow(ctx, 980, 120, 900, hexRgb('#D4FF2A'), 0.16);
+  glow(ctx, 980, 120, 900, hexRgb('#D8B25A'), 0.16);
   glow(ctx, 60, 1500, 900, hexRgb('#FFFFFF'), 0.05);
   
   ctx.textBaseline = 'alphabetic';
@@ -152,7 +152,7 @@ export async function drawMonthCard(s: MonthStats, who?: string): Promise<HTMLCa
   const tons = num(Math.round(toT(s.tons) * 10) / 10);
   ctx.font = D(800, 290);
   const g = ctx.createLinearGradient(X, 560, X + 760, 820);
-  g.addColorStop(0, '#D4FF2A');
+  g.addColorStop(0, '#D8B25A');
   g.addColorStop(1, '#B8F000');
   ctx.fillStyle = g;
   ctx.fillText(tons, X - 10, 800);
@@ -166,7 +166,7 @@ export async function drawMonthCard(s: MonthStats, who?: string): Promise<HTMLCa
   if (s.prevTons > 0) {
     const d = Math.round(((s.tons - s.prevTons) / s.prevTons) * 100);
     ctx.font = B(800, 38);
-    ctx.fillStyle = d >= 0 ? '#D4FF2A' : '#FF453A';
+    ctx.fillStyle = d >= 0 ? '#D8B25A' : '#FF453A';
     ctx.fillText(tr("{0}{1}% проти минулого місяця", d >= 0 ? '+' : '−', Math.abs(d)), X, 922);
   }
 
@@ -180,7 +180,7 @@ export async function drawMonthCard(s: MonthStats, who?: string): Promise<HTMLCa
   stats.forEach(([n, l], i) => {
     const y = top + 90 + i * 150;
     ctx.font = D(800, 96);
-    ctx.fillStyle = i === 2 ? '#D4FF2A' : INK;
+    ctx.fillStyle = i === 2 ? '#D8B25A' : INK;
     ctx.fillText(n, X, y);
     ctx.font = B(700, 32);
     ctx.fillStyle = MUTED;
@@ -232,7 +232,7 @@ export async function drawMonthCard(s: MonthStats, who?: string): Promise<HTMLCa
       const val = `${fmtW(r.value)} ${wUnit()}`;
       ctx.font = D(800, 44);
       const vw = ctx.measureText(val).width;
-      ctx.fillStyle = '#D4FF2A';
+      ctx.fillStyle = '#D8B25A';
       ctx.textAlign = 'right';
       ctx.fillText(val, W - X, y);
       ctx.textAlign = 'left';
@@ -327,7 +327,7 @@ export async function drawWorkoutCard(d: WorkoutCardData, who?: string): Promise
   const tons = num(Math.round(toT(d.kg / 1000) * 10) / 10);
   ctx.font = D(800, 230);
   const g = ctx.createLinearGradient(X, y - 200, X + 700, y);
-  g.addColorStop(0, '#D4FF2A');
+  g.addColorStop(0, '#D8B25A');
   g.addColorStop(1, '#B8F000');
   ctx.fillStyle = g;
   ctx.fillText(tons, X - 8, y);
@@ -344,7 +344,7 @@ export async function drawWorkoutCard(d: WorkoutCardData, who?: string): Promise
   const stats: [string, string, string][] = [
     ...(d.duration ? [[d.duration, tr("тривалість"), INK] as [string, string, string]] : []),
     [String(d.sets), pluralTr(d.sets, 'підхід', 'підходи', 'підходів'), INK],
-    [String(d.records), pluralTr(d.records, 'рекорд', 'рекорди', 'рекордів'), '#D4FF2A'],
+    [String(d.records), pluralTr(d.records, 'рекорд', 'рекорди', 'рекордів'), '#D8B25A'],
   ];
   const cw = (W - 2 * X) / stats.length;
   stats.forEach(([n, l, cl], i) => {
@@ -369,7 +369,7 @@ export async function drawWorkoutCard(d: WorkoutCardData, who?: string): Promise
     const star = it.pr ? '★ ' : '';
     ctx.fillText(fit(ctx, star + it.name, W - 2 * X - 20), X + 6, y + 42);
     ctx.font = B(500, 28);
-    ctx.fillStyle = it.pr ? '#D4FF2A' : MUTED;
+    ctx.fillStyle = it.pr ? '#D8B25A' : MUTED;
     ctx.fillText(fit(ctx, it.sets, W - 2 * X - 20), X + 6, y + 78);
     y += 108;
   });

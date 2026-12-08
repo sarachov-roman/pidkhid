@@ -42,8 +42,8 @@ export function BackGlow() {
       <Svg width="100%" height="100%" preserveAspectRatio="none">
         <Defs>
           <RadialGradient id="bg1" cx="18%" cy="0%" rx="60%" ry="45%">
-            <Stop offset="0" stopColor="#D4FF2A" stopOpacity="0.07" />
-            <Stop offset="1" stopColor="#D4FF2A" stopOpacity="0" />
+            <Stop offset="0" stopColor="#D8B25A" stopOpacity="0.07" />
+            <Stop offset="1" stopColor="#D8B25A" stopOpacity="0" />
           </RadialGradient>
           <RadialGradient id="bg2" cx="88%" cy="8%" rx="55%" ry="50%">
             <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.03" />
@@ -64,7 +64,7 @@ export function gradOf(c: string): [string, string] {
 }
 
 /** Фірмовий перелив */
-export const BRAND: [string, string] = ['#D4FF2A', '#B8F000'];
+export const BRAND: [string, string] = ['#D8B25A', '#B8F000'];
 
 let gn = 0;
 /** М'яке кругле сяйво кольору (без різких країв), кладеться під вміст картки */

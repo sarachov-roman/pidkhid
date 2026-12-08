@@ -26,6 +26,8 @@ export async function loadDisplayFont(): Promise<void> {
   const l7 = uri(require('../assets/fonts/manrope-latin-700.woff2'));
   const c8 = uri(require('../assets/fonts/manrope-cyrillic-800.woff2'));
   const l8 = uri(require('../assets/fonts/manrope-latin-800.woff2'));
+  const cF = uri(require('../assets/fonts/forum-cyrillic-400.woff2'));
+  const lF = uri(require('../assets/fonts/forum-latin-400.woff2'));
   // заголовки й цифри: вузький спортивний Alumni Sans (OFL)
 
   const face = (fam: string, w: string, lat: string, cyr: string, adj = '') =>
@@ -33,7 +35,7 @@ export async function loadDisplayFont(): Promise<void> {
     `@font-face{font-family:'${fam}';font-weight:${w};src:url('${cyr}') format('woff2');unicode-range:${CYR};font-display:block;${adj}}`;
   // заголовки й цифри тим самим Manrope, що й текст, лише жирніше — без мішанини шрифтів
   const css =
-    face('PDisplay', '100 900', l8, c8) +
+    face('PDisplay', '100 900', lF, cF) +
     face('PDisplaySemi', '100 900', l7, c7) +
     face('PBody', '100 550', l5, c5) +
     face('PBody', '551 750', l7, c7) +
