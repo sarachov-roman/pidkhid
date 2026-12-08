@@ -185,7 +185,7 @@ function Navigator({ client }: { client?: ClientNav } = {}) {
         ) : (
           <View style={styles.topBrand}>
             <Image source={require('./assets/logo-mark.png')} style={styles.sideIcon} />
-            <Image source={require('./assets/wordmark.png')} style={styles.wordmark} accessibilityLabel="NextSet" />
+            <Image source={require('./assets/wordmark.png')} style={styles.wordmark} accessibilityLabel="Caesar Gym" />
           </View>
         )}
         <View style={styles.topNav}>
@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
   clientName: { color: colors.ink, fontFamily: fonts.display, fontSize: 17, letterSpacing: -0.4, flexShrink: 1 },
   clientBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 8 },
   sideIcon: { width: 36, height: 36, borderRadius: 10 },
-  wordmark: { height: 23, width: 101, resizeMode: 'contain' },
+  wordmark: { height: 26, width: 114, resizeMode: 'contain' },
   sideTitle: { color: colors.ink, fontFamily: fonts.display, fontSize: 24, letterSpacing: -1, lineHeight: 28 },
   sideSub: { color: colors.faint, fontSize: 12, fontWeight: '600', letterSpacing: 0.4 },
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 13, height: 48, paddingHorizontal: 14, borderRadius: 14, overflow: 'hidden' },

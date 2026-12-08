@@ -251,7 +251,7 @@ export function MainScreen({
         <View style={m.top}>
           <View style={m.brand}>
             <Image source={require('../../assets/logo-mark.png')} style={m.logo} />
-            <Image source={require('../../assets/wordmark.png')} style={m.wordmark} accessibilityLabel="NextSet" />
+            <Image source={require('../../assets/wordmark.png')} style={m.wordmark} accessibilityLabel="Caesar Gym" />
           </View>
           <Tap onPress={() => onSection('settings')} accessibilityLabel={tr("Налаштування й акаунт")}>
             <Avatar name={profile?.display_name || tr("Я")} uri={profile?.avatar} seed={profile?.id ?? 'me'} size={36} />
@@ -795,7 +795,7 @@ const m = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 44 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   logo: { width: 30, height: 30, borderRadius: 9 },
-  wordmark: { height: 21, width: 92, resizeMode: 'contain' },
+  wordmark: { height: 26, width: 114, resizeMode: 'contain' },
   brandText: { color: colors.ink, fontFamily: fonts.display, fontSize: 23, letterSpacing: -0.9, lineHeight: 28 },
   date: { color: colors.muted, fontSize: 14, fontWeight: '600', marginTop: 18 },
   hello: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 28, lineHeight: 34, letterSpacing: 0.3, marginTop: 2 },

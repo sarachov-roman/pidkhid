@@ -130,7 +130,7 @@ export function SummaryScreen({
               <MascotBadge size={64} onPress={() => {}} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={st.mileBig}>{tr("Тренування № {0}", ordinal)}</Text>
-                <Text style={st.meta}>{ordinal === 1 ? tr("Перше записане. Найважче вже позаду: ти почав.") : tr("Кругла цифра. Качок пишається, і є чим.")}</Text>
+                <Text style={st.meta}>{ordinal === 1 ? tr("Перше записане. Найважче вже позаду: ти почав.") : tr("Кругла цифра. Легіон таких пам’ятає.")}</Text>
               </View>
             </View>
           ) : (

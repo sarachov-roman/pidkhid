@@ -442,17 +442,17 @@ export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolea
         <View style={[st.hero, wide && { flexDirection: 'row', alignItems: 'center' }]}>
           <View style={st.mascotBox}><Mascot k={k} size={wide ? 190 : 170} /></View>
           <View style={{ flex: 1, gap: 6, alignSelf: 'stretch', justifyContent: 'center' }}>
-            <Text style={st.lvlCap}>{tr("Твій Качок")}</Text>
-            <Text style={st.lvlName}>{tr("Рівень {0}", lv.n)}</Text>
+            <Text style={st.lvlCap}>{tr("Твій знак легіону")}</Text>
+            <Text style={st.lvlName}>{lv.n ? rankOf(lv.n) : tr("Новобранець")}</Text>
             {lv.next ? (
               <>
                 <Text style={st.small}>{tr("Наступне: {0} — ще {1} {2}", tr(lv.next.name).toLowerCase(), left, pts(left))}</Text>
                 <View style={st.track}><View style={[st.fill, { width: `${Math.max(4, ((k - lv.prevAt) / (lv.next.at - lv.prevAt)) * 100)}%`, backgroundColor: colors.accent }]} /></View>
               </>
             ) : (
-              <Text style={st.small}>{tr("Качок зібраний повністю!")}</Text>
+              <Text style={st.small}>{tr("Знак зібрано повністю. Ave, Caesar!")}</Text>
             )}
-            <Text style={st.hint}>{tr("Кожен рівень медалі, секретка і медаль місяця — це +1 до Качка")}</Text>
+            <Text style={st.hint}>{tr("Кожен рівень медалі, секретка і медаль місяця — це +1 до знака")}</Text>
             {all ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.stages}>
               {UNLOCKS.map((u) => (
                 <View key={u.at} style={[st.stage, k >= u.at && st.stageOn]}>

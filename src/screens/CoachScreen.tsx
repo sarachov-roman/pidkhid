@@ -117,7 +117,7 @@ export function CoachScreen({ onAccount }: { onAccount: () => void }) {
           <SoftGlow color="#D8B25A" cx="90%" cy="-10%" r="100%" opacity={0.35} />
           <SoftGlow color="#FFFFFF" cx="0%" cy="110%" r="80%" opacity={0.25} />
           <Text style={k.cap}>{tr("Режим тренера")}</Text>
-          <Text style={[k.heroTitle, phone && kq.heroTitle]}>{tr("Веди учнів у NextSet")}</Text>
+          <Text style={[k.heroTitle, phone && kq.heroTitle]}>{tr("Веди учнів у Caesar Gym")}</Text>
           <Text style={k.heroText}>
             
             {tr("Учні тренуються у своєму застосунку, а ти бачиш їхні тренування, складаєш програми й пишеш коментарі. Учень приєднується за твоїм кодом.")}
@@ -248,7 +248,7 @@ export function CoachScreen({ onAccount }: { onAccount: () => void }) {
         <View style={[k.cols, phone && kq.cols]}>
           <View style={[k.panel, { flex: 1 }, phone && kq.auto]}>
             <Text style={k.panelTitle}>{tr("Учень з застосунком")}</Text>
-            {[tr("Учень встановлює NextSet і входить в акаунт."), tr("У Налаштуваннях відкриває «Акаунт», далі «Мій тренер»."), tr("Вводить твій код {0}. Готово: він з’явиться тут.", code)].map((t, i) => (
+            {[tr("Учень встановлює Caesar Gym і входить в акаунт."), tr("У Налаштуваннях відкриває «Акаунт», далі «Мій тренер»."), tr("Вводить твій код {0}. Готово: він з’явиться тут.", code)].map((t, i) => (
               <View key={i} style={k.step}>
                 <View style={k.stepN}><Text style={k.stepNText}>{i + 1}</Text></View>
                 <Text style={k.stepText}>{t}</Text>
@@ -480,7 +480,7 @@ function AthletePanel({
             <Text style={k.exName}>{tr("Підключити")}{' '}{it.name}{' '}{tr("до застосунку")}</Text>
             <Text style={[k.small, { marginTop: 4 }]}>
               
-              {tr("Учень встановлює NextSet, створює акаунт і в «Акаунт → Мій тренер» вводить цей код. Усі тренування, які ти записав, з’являться в нього, а ти й далі бачитимеш його прогрес.")}
+              {tr("Учень встановлює Caesar Gym, створює акаунт і в «Акаунт → Мій тренер» вводить цей код. Усі тренування, які ти записав, з’являться в нього, а ти й далі бачитимеш його прогрес.")}
             </Text>
           </View>
           <View style={{ alignItems: 'flex-end', gap: 8 }}>
