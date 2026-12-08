@@ -1,5 +1,7 @@
 /** English. Ключ: український текст. */
 export const en: Record<string, string> = {
+  "Фото не зберігаються: на пристрої закінчилося місце. Тренування записуються як завжди. Видали кілька старих фото.": "Photos are not being saved: the device is out of space. Workouts are saved as usual. Delete a few old photos.",
+  "Записи не зберігаються: на пристрої закінчилося місце. Зроби запасну копію в налаштуваннях.": "Your log is not being saved: the device is out of space. Make a backup in settings.",
   "Учні": "Athletes",
   "Назад до учнів": "Back to athletes",
   "Головна": "Home",

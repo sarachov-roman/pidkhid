@@ -252,7 +252,18 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       const prog = await rest<{ days: unknown }[]>(`programs?athlete_id=eq.${u.id}&select=days`);
       const days = prog[0] && isProgram(prog[0].days) ? (prog[0].days as DayTemplate[]) : null;
       const cur = programRef.current ?? null;
-      if (JSON.stringify(days) !== JSON.stringify(cur) && (days || hasCoach || cur)) setProgram(days);
+      // Власну програму не чіпаємо: прибираємо лише ту, що колись прийшла від тренера
+      const coachKey = `nextset:coachProgram:${u.id}`;
+      if (days) {
+        if (JSON.stringify(days) !== JSON.stringify(cur)) setProgram(days);
+        AsyncStorage.setItem(coachKey, JSON.stringify(days)).catch(() => {});
+      } else {
+        const given = await AsyncStorage.getItem(coachKey).catch(() => null);
+        if (given) {
+          if (cur && JSON.stringify(cur) === given) setProgram(null);
+          AsyncStorage.removeItem(coachKey).catch(() => {});
+        }
+      }
 
       // свіжі коментарі тренера
       if (hasCoach) {

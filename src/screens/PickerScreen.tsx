@@ -58,10 +58,10 @@ export function PickerScreen({ date, onBack, onOpen, swapFor }: { date: string; 
   const similar = swapEx && !q ? similarTo(swapEx, exercises.filter((e) => passEq(e.id) && !inPlan.has(e.id))) : [];
   const favList = favs
     .map((id) => exercises.find((e) => e.id === id))
-    .filter((e): e is (typeof exercises)[number] => !!e && matches(e.name) && passEq(e.id) && !inPlan.has(e.id) && !similar.includes(e) && !favIds.has(e.id));
+    .filter((e): e is (typeof exercises)[number] => !!e && matches(e.name) && passEq(e.id) && !inPlan.has(e.id) && !similar.includes(e));
   const favIds = new Set(favList.map((e) => e.id));
-  const shownRest = rest.filter((e) => !fromDay.includes(e) && !lastTime.includes(e) && !inPlan.has(e.id) && !similar.includes(e) && !favIds.has(e.id));
-  const shownRecent = recent.filter((e) => !fromDay.includes(e) && !lastTime.includes(e) && !inPlan.has(e.id) && !similar.includes(e) && !favIds.has(e.id));
+  const shownRest = rest.filter((e) => !fromDay.includes(e) && !lastTime.includes(e) && !inPlan.has(e.id) && !similar.includes(e));
+  const shownRecent = recent.filter((e) => !fromDay.includes(e) && !lastTime.includes(e) && !inPlan.has(e.id) && !similar.includes(e));
 
   const create = (gid: GroupId) => {
     const ex = addExercise(query, gid);

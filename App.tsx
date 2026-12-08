@@ -158,6 +158,7 @@ function Navigator({ client }: { client?: ClientNav } = {}) {
           </View>
         ) : null}
         <View style={{ flex: 1 }}>{screen}</View>
+        <SaveWarning />
         <RestBar bottomInset={stack.length > 1 ? insets.bottom : 0} />
         {stack.length === 1 && <TabBar items={secs} section={section} onGo={(id) => go({ name: id })} />}
       </View>
@@ -200,9 +201,25 @@ function Navigator({ client }: { client?: ClientNav } = {}) {
       <View style={styles.main}>
         <View style={[styles.mainInner, (section === 'main' || section === 'program' || section === 'progress' || section === 'calendar' || section === 'athletes') && stack.length === 1 && { maxWidth: 1200 }]}>
           <View style={{ flex: 1 }}>{screen}</View>
+          <SaveWarning />
           <RestBar />
         </View>
       </View>
+    </View>
+  );
+}
+
+/** Смужка-попередження, коли пристрій не зміг зберегти записи чи фото (закінчилося місце) */
+function SaveWarning() {
+  const { saveError } = useStore();
+  if (!saveError) return null;
+  return (
+    <View style={{ backgroundColor: '#B3261E', paddingVertical: 8, paddingHorizontal: 14 }} accessibilityRole="alert">
+      <Text style={{ color: '#fff', fontSize: 13, lineHeight: 18, textAlign: 'center' }}>
+        {saveError === 'photos'
+          ? tr("Фото не зберігаються: на пристрої закінчилося місце. Тренування записуються як завжди. Видали кілька старих фото.")
+          : tr("Записи не зберігаються: на пристрої закінчилося місце. Зроби запасну копію в налаштуваннях.")}
+      </Text>
     </View>
   );
 }

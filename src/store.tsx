@@ -85,7 +85,48 @@ export type Data = {
   programName?: string;
   /** Дні попередніх власних програм (для назв старих тренувань) */
   pastDays?: DayTemplate[];
+  /**
+   * Мітки видаленого, щоб воно не поверталося з іншого пристрою: ключ запису → час.
+   * Додатне число: видалено тоді-то; від'ємне: запис створили знову тоді-то.
+   */
+  deleted?: Record<string, number>;
 };
+
+const delKeys = (d: Data): Set<string> =>
+  new Set([
+    ...d.sessions.map((x) => `s|${x.exerciseId}|${x.date}`),
+    ...d.workouts.map((x) => `w|${x.date}`),
+    ...d.bodyweight.map((x) => `b|${x.date}`),
+  ]);
+
+/** Після зміни користувача: що зникло, отримує мітку «видалено»; що з'явилося знову, її знімає */
+export function stampDeleted(before: Data, after: Data, now: number): Data {
+  const a = delKeys(before);
+  const b = delKeys(after);
+  let del = after.deleted;
+  const set = (k: string, v: number) => { del = { ...(del ?? {}), [k]: v }; };
+  for (const k of a) if (!b.has(k)) set(k, now);
+  for (const k of b) if ((del?.[k] ?? 0) > 0) set(k, -now);
+  return del === after.deleted ? after : { ...after, deleted: del };
+}
+
+/** Злиття міток двох пристроїв (перемагає свіжіша) і прибирання записів, які видалено */
+export function applyDeleted(d: Data, x?: Record<string, number>, y?: Record<string, number>): Data {
+  const del: Record<string, number> = { ...(x ?? {}) };
+  for (const [k, v] of Object.entries(y ?? {})) if (!(k in del) || Math.abs(v) > Math.abs(del[k])) del[k] = v;
+  const gone = (k: string) => (del[k] ?? 0) > 0;
+  if (!Object.keys(del).length) return d;
+  const sessions = d.sessions.filter((s) => !gone(`s|${s.exerciseId}|${s.date}`));
+  // тренування з уцілілими підходами лишається: на іншому пристрої в цей день записали щось нове
+  for (const s of sessions) if (gone(`w|${s.date}`)) del[`w|${s.date}`] = -Math.abs(del[`w|${s.date}`]);
+  return {
+    ...d,
+    sessions,
+    workouts: d.workouts.filter((w) => !gone(`w|${w.date}`)),
+    bodyweight: d.bodyweight.filter((b) => !gone(`b|${b.date}`)),
+    deleted: del,
+  };
+}
 
 // Ключ лишається тим самим, щоб старі записи підхопилися
 const KEY = 'pidkhid:data:v1';
@@ -140,6 +181,9 @@ export function migrate(raw: any): Data {
     program: isProgram(raw?.program) ? raw.program : null,
     programName: typeof raw?.programName === 'string' ? raw.programName.slice(0, 60) : undefined,
     pastDays: isProgram(raw?.pastDays) ? raw.pastDays.slice(-40) : [],
+    deleted: raw?.deleted && typeof raw.deleted === 'object' && !Array.isArray(raw.deleted)
+      ? Object.fromEntries(Object.entries(raw.deleted).filter(([, v]) => Number.isFinite(v)).slice(-3000)) as Record<string, number>
+      : undefined,
   };
   return withWorkouts(d);
 }
@@ -236,7 +280,13 @@ type Store = {
   importJson: (text: string) => boolean;
   /** Стерти всі записи */
   resetAll: () => void;
+  /** Останнє збереження на пристрій не вдалося (немає місця) */
+  saveError: SaveError;
 };
+
+const PHOTOS_SUFFIX = ':photos';
+/** Що не вдалося зберегти на пристрої: фото чи взагалі всі записи */
+export type SaveError = null | 'photos' | 'data';
 
 const Ctx = createContext<Store | null>(null);
 
@@ -261,7 +311,8 @@ export function StoreProvider({
   // кожна зміна від користувача ставить мітку часу; вона потрібна синхронізації
   const setData = useCallback((f: Data | ((d: Data) => Data)) => {
     setRaw((d) => {
-      const n = typeof f === 'function' ? f(d) : f;
+      // імпорт і повне стирання (не функція) міток видалення не ставлять
+      const n = typeof f === 'function' ? stampDeleted(d, f(d), Date.now()) : f;
       return n === d ? d : { ...n, updatedAt: Math.max(Date.now(), (d.updatedAt ?? 0) + 1) };
     });
   }, []);
@@ -274,7 +325,19 @@ export function StoreProvider({
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(storageKey);
-        const local = raw ? migrate(JSON.parse(raw)) : null;
+        let local = raw ? migrate(JSON.parse(raw)) : null;
+        // фото лежать окремо від записів; у старих даних вони ще всередині
+        try {
+          const rawPhotos = await AsyncStorage.getItem(storageKey + PHOTOS_SUFFIX);
+          if (rawPhotos) {
+            const own = migrate({ photos: JSON.parse(rawPhotos) }).photos ?? [];
+            const ids = new Set(own.map((x) => x.id));
+            const base = local ?? migrate({});
+            local = { ...base, photos: [...own, ...(base.photos ?? []).filter((x) => !ids.has(x.id))] };
+          }
+        } catch {
+          // фото не прочиталися: записи тренувань важливіші
+        }
         const cloud = initialData ? migrate(initialData) : null;
         if (local && cloud) {
           setRaw((cloud.updatedAt ?? 0) > (local.updatedAt ?? 0) ? cloud : local);
@@ -293,9 +356,36 @@ export function StoreProvider({
 
   useEffect(() => {
     if (!loaded.current) return;
-    AsyncStorage.setItem(storageKey, JSON.stringify(data)).catch(() => {});
+    // записи й фото зберігаємо окремо: якщо фото не влізуть, тренування все одно запишуться
+    const { photos: ph, ...lean } = data;
+    const photosChanged = savedPhotos.current !== ph;
+    (async () => {
+      let failed: SaveError = null;
+      if (photosChanged) {
+        try {
+          await AsyncStorage.setItem(storageKey + PHOTOS_SUFFIX, JSON.stringify(ph ?? []));
+          savedPhotos.current = ph;
+        } catch {
+          failed = 'photos';
+        }
+      }
+      try {
+        // поки фото не лягли окремо, лишаємо їх у старому місці, щоб не загубити
+        await AsyncStorage.setItem(storageKey, JSON.stringify(failed === 'photos' ? data : lean));
+      } catch {
+        try {
+          await AsyncStorage.setItem(storageKey, JSON.stringify(lean));
+          failed = 'photos';
+        } catch {
+          failed = 'data';
+        }
+      }
+      setSaveError(failed);
+    })();
     onChangeRef.current?.(data);
   }, [data, storageKey]);
+  const savedPhotos = useRef<Photo[] | undefined>(undefined);
+  const [saveError, setSaveError] = useState<SaveError>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   // окреме сховище (учень) повертає програму зовнішнього, коли закривається
@@ -542,13 +632,13 @@ export function StoreProvider({
       exerciseById, workoutOn, sessionsOn, historyOf,
       startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout,
       deleteWorkout, saveSets, deleteSession, addExercise,
-      setNote, setBodyweight, removeBodyweight, setSettings, exportJson, importJson, resetAll, getData, applyRemote,
+      setNote, setBodyweight, removeBodyweight, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError,
       updatedAt: data.updatedAt ?? 0, program: data.program ?? null, programName: data.programName ?? null, setProgram, photos, addPhoto, removePhoto,
     }),
     [ready, exercises, data.sessions, data.notes, data.settings, workouts, bodyweight, exerciseById, workoutOn, sessionsOn,
       historyOf, startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout,
       deleteWorkout, saveSets, deleteSession, addExercise,
-      setNote, setBodyweight, removeBodyweight, setSettings, exportJson, importJson, resetAll, getData, applyRemote, data.updatedAt,
+      setNote, setBodyweight, removeBodyweight, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError, data.updatedAt,
       data.program, data.programName, setProgram, photos, addPhoto, removePhoto],
   );
 

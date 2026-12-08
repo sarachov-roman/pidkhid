@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { Data, migrate, useStore } from './store';
+import { applyDeleted, Data, migrate, useStore } from './store';
 import { tr } from './i18n';
 
 /**
@@ -81,7 +81,7 @@ export function mergeData(a: Data, b: Data): Data {
   const older = newer === a ? b : a;
   const byKey = <T,>(list: T[], key: (x: T) => string) => new Map(list.map((x) => [key(x), x]));
   const union = <T,>(o: T[], n: T[], key: (x: T) => string) => [...new Map([...byKey(o, key), ...byKey(n, key)]).values()];
-  return migrate({
+  return applyDeleted(migrate({
     ...newer,
     customExercises: union(older.customExercises, newer.customExercises, (x) => x.id),
     sessions: union(older.sessions, newer.sessions, (x) => `${x.exerciseId}|${x.date}`),
@@ -92,7 +92,7 @@ export function mergeData(a: Data, b: Data): Data {
     photos: union(older.photos ?? [], newer.photos ?? [], (x) => x.id).filter((x) => !(older.photosDeleted ?? []).includes(x.id) && !(newer.photosDeleted ?? []).includes(x.id)),
     notes: { ...older.notes, ...newer.notes },
     updatedAt: Math.max(a.updatedAt ?? 0, b.updatedAt ?? 0) + 1,
-  });
+  }), a.deleted, b.deleted);
 }
 
 const hasContent = (d: Data) => d.sessions.length + d.workouts.length + d.bodyweight.length + d.customExercises.length > 0;

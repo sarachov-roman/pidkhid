@@ -303,7 +303,15 @@ function ExerciseCard({
     const saved = sessionsOn(date).find((s) => s.exerciseId === exerciseId)?.sets ?? [];
     // чернетка переживає виходи з екрана; вірна, поки кількість відмічених збігається із записаним
     const draft = draftOf(date, exerciseId);
-    if (draft && draft.filter((r) => r.done).length === saved.length) return draft;
+    if (draft && draft.filter((r) => r.done).length === saved.length) {
+      // записані підходи беремо зі збереженого: їх могли поправити на екрані вправи
+      let k = 0;
+      return draft.map((r) => {
+        if (!r.done) return r;
+        const s = saved[k++];
+        return { ...r, weight: s.weight, reps: s.reps, warm: s.warm, feel: s.feel };
+      });
+    }
     const doneRows: Row[] = saved.map((s) => ({ weight: s.weight, reps: s.reps, warm: s.warm, feel: s.feel, done: true }));
     const savedWork = saved.filter((s) => !s.warm).length;
     // для минулих днів не підсовуємо нових підходів до вже записаного
