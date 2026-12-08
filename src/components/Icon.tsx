@@ -16,6 +16,8 @@ const paths = {
   plus: 'M12 5v14 M5 12h14',
   minus: 'M5 12h14',
   right: 'M9 6l6 6-6 6',
+  up: 'M6 15l6-6 6 6',
+  down: 'M6 9l6 6 6-6',
   left: 'M15 6l-6 6 6 6',
   x: 'M6 6l12 12 M18 6L6 18',
   note: 'M5 3h9l5 5v13H5z M14 3v5h5 M8 13h8 M8 17h5',
@@ -29,9 +31,17 @@ const paths = {
   star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
   layers: 'M12 3 3 8l9 5 9-5z M3 13l9 5 9-5',
   repeat: 'M17 2l4 4-4 4 M3 11V9a3 3 0 0 1 3-3h15 M7 22l-4-4 4-4 M21 13v2a3 3 0 0 1-3 3H3',
+  users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',
+  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  message: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+  send: 'M22 2 11 13 M22 2l-7 20-4-9-9-4z',
+  logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9',
 } as const;
 
 export type IconName = keyof typeof paths;
+
+// position: relative — щоб на вебі іконку не накривав градієнт кнопки (absoluteFill)
+const iconStyle = { position: 'relative' as const };
 
 export function Icon({
   name,
@@ -47,7 +57,7 @@ export function Icon({
   fill?: string;
 }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+    <Svg style={iconStyle} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
       <Path d={paths[name]} fill={fill} />
     </Svg>
   );

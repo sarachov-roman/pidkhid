@@ -2,9 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { demoSessions } from './data/demo';
 import { Exercise, presetExercises } from './data/exercises';
-import { guessTemplate, templateById } from './data/templates';
+import { applyProgram, DayTemplate, guessTemplate, isProgram, registerPastDays, templateById } from './data/templates';
 import type { GroupId } from './theme';
 import { toDateKey, uid, WorkSet } from './utils';
+import { tr } from './i18n';
 
 export type Session = {
   id: string;
@@ -33,15 +34,34 @@ export type Workout = {
   drafts?: Record<string, DraftRow[]>;
 };
 
-export type DraftRow = { weight: number; reps: number; warm?: boolean; done: boolean };
+export type DraftRow = { weight: number; reps: number; warm?: boolean; done: boolean; feel?: 1 | 2 | 3 };
 
 export type BodyWeight = { date: string; kg: number };
+
+/** Фото прогресу: стиснений JPEG у data-URL */
+export type Photo = { id: string; date: string; uri: string; note?: string };
 
 export type Settings = {
   /** Відпочинок між підходами, секунди */
   restSec: number;
   /** Скільки тренувань на тиждень */
   weeklyGoal: number;
+  /** Запускати відпочинок, коли відмічаєш підхід */
+  autoRest?: boolean;
+  /** Звук і вібрація наприкінці відпочинку */
+  restSound?: boolean;
+  /** Крок ваги для підказок, кг */
+  stepKg?: number;
+  /** Не гасити екран під час тренування */
+  keepAwake?: boolean;
+  /** Зріст, см */
+  heightCm?: number | null;
+  /** Нагадування про тренування */
+  remind?: boolean;
+  /** О котрій годині нагадувати */
+  remindHour?: number;
+  /** Після скількох днів без тренування нагадувати */
+  remindAfter?: number;
 };
 
 export type Data = {
@@ -52,9 +72,19 @@ export type Data = {
   sessions: Session[];
   workouts: Workout[];
   bodyweight: BodyWeight[];
+  /** Фото прогресу */
+  photos?: Photo[];
+  /** Id видалених фото, щоб вони не повернулись із сервера */
+  photosDeleted?: string[];
   /** Нотатки до вправ (налаштування тренажера тощо) за id вправи */
   notes: Record<string, string>;
   settings: Settings;
+  /** Програма від тренера (якщо нема, стандартна) */
+  program?: DayTemplate[] | null;
+  /** Назва власної програми */
+  programName?: string;
+  /** Дні попередніх власних програм (для назв старих тренувань) */
+  pastDays?: DayTemplate[];
 };
 
 // Ключ лишається тим самим, щоб старі записи підхопилися
@@ -96,7 +126,20 @@ export function migrate(raw: any): Data {
     settings: {
       restSec: Number.isFinite(st.restSec) ? st.restSec : defaultSettings.restSec,
       weeklyGoal: Number.isFinite(st.weeklyGoal) ? st.weeklyGoal : defaultSettings.weeklyGoal,
+      autoRest: st.autoRest !== false,
+      restSound: st.restSound !== false,
+      stepKg: Number.isFinite(st.stepKg) && st.stepKg > 0 ? st.stepKg : 2.5,
+      keepAwake: st.keepAwake !== false,
+      heightCm: Number.isFinite(st.heightCm) && st.heightCm > 0 ? st.heightCm : null,
+      remind: st.remind === true,
+      remindHour: Number.isFinite(st.remindHour) ? st.remindHour : 18,
+      remindAfter: Number.isFinite(st.remindAfter) ? st.remindAfter : 2,
     },
+    photos: Array.isArray(raw?.photos) ? raw.photos.filter((x: any) => x && typeof x.uri === 'string' && typeof x.date === 'string') : [],
+    photosDeleted: Array.isArray(raw?.photosDeleted) ? raw.photosDeleted.filter((x: any) => typeof x === 'string').slice(-500) : [],
+    program: isProgram(raw?.program) ? raw.program : null,
+    programName: typeof raw?.programName === 'string' ? raw.programName.slice(0, 60) : undefined,
+    pastDays: isProgram(raw?.pastDays) ? raw.pastDays.slice(-40) : [],
   };
   return withWorkouts(d);
 }
@@ -110,6 +153,20 @@ function lastPlanOf(d: Data, typeId: string, date: string): string[] {
 }
 
 /** План дня: збережений, а якщо його нема, то вже зроблене або типовий для цього дня */
+/** План нового тренування: вправи з минулого разу цього ж дня, а якщо такого ще не було — по одній найтиповішій з кожного блоку */
+function startPlan(d: Data, date: string, typeId: string): string[] {
+  if (typeId === 'free') return [];
+  const prev = d.workouts.filter((w) => w.typeId === typeId && w.date < date).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  if (prev) {
+    const ids = planOf(d, prev);
+    if (ids.length) return ids;
+  }
+  const t = templateById(typeId);
+  // свій день (людина сама склала): усі її вправи; готовий день: по одній найтиповішій з блоку
+  if (typeId.startsWith('u')) return [...new Set((t?.blocks ?? []).flatMap((b) => b.ids))];
+  return (t?.blocks ?? []).map((b) => b.ids[0]).filter(Boolean);
+}
+
 function planOf(d: Data, w: Workout): string[] {
   const done = d.sessions.filter((s) => s.date === w.date).map((s) => s.exerciseId);
   const base = w.plan ?? [];
@@ -146,6 +203,8 @@ type Store = {
   /** Прибрати вправу з дня разом з її підходами */
   removeExercise: (date: string, exerciseId: string) => void;
   swapExercise: (date: string, oldId: string, newId: string) => void;
+  /** Пересунути вправу на одне місце вгору (-1) чи вниз (+1) */
+  moveExercise: (date: string, exerciseId: string, dir: -1 | 1) => void;
   finishWorkout: (date: string) => void;
   reopenWorkout: (date: string) => void;
   /** Видалити тренування разом з усіма підходами цього дня */
@@ -158,6 +217,14 @@ type Store = {
   setBodyweight: (date: string, kg: number) => void;
   removeBodyweight: (date: string) => void;
   setSettings: (p: Partial<Settings>) => void;
+  photos: Photo[];
+  addPhoto: (date: string, uri: string) => void;
+  removePhoto: (id: string) => void;
+  /** Програма від тренера; null означає стандартну */
+  program: DayTemplate[] | null;
+  /** Назва власної програми (для готових береться з каталогу) */
+  programName: string | null;
+  setProgram: (p: DayTemplate[] | null, name?: string | null) => void;
   /** Усі дані одним текстом (для копії) */
   /** Поточні дані та їх мітка часу (для синхронізації) */
   getData: () => Data;
@@ -173,7 +240,23 @@ type Store = {
 
 const Ctx = createContext<Store | null>(null);
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
+export function StoreProvider({
+  children,
+  storageKey = KEY,
+  initialData,
+  onChange,
+  parentProgram,
+}: {
+  children: React.ReactNode;
+  /** Окреме сховище (наприклад, для учня, якого веде тренер) */
+  storageKey?: string;
+  /** Дані з хмари: беруться, якщо новіші за збережені на пристрої */
+  initialData?: Data | null;
+  /** Кожна зміна записів (для збереження учня в хмару) */
+  onChange?: (d: Data) => void;
+  /** Програма зовнішнього сховища: повертається, коли це сховище закривається */
+  parentProgram?: DayTemplate[] | null;
+}) {
   const [data, setRaw] = useState<Data>(empty);
   // кожна зміна від користувача ставить мітку часу; вона потрібна синхронізації
   const setData = useCallback((f: Data | ((d: Data) => Data)) => {
@@ -190,10 +273,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const raw = await AsyncStorage.getItem(KEY);
-        if (raw) {
-          setRaw(migrate(JSON.parse(raw)));
-        } else if (process.env.EXPO_PUBLIC_DEMO === '1') {
+        const raw = await AsyncStorage.getItem(storageKey);
+        const local = raw ? migrate(JSON.parse(raw)) : null;
+        const cloud = initialData ? migrate(initialData) : null;
+        if (local && cloud) {
+          setRaw((cloud.updatedAt ?? 0) > (local.updatedAt ?? 0) ? cloud : local);
+        } else if (local || cloud) {
+          setRaw((local ?? cloud)!);
+        } else if (storageKey === KEY && process.env.EXPO_PUBLIC_DEMO === '1') {
           setRaw(migrate({ sessions: demoSessions() }));
         }
       } catch {
@@ -206,9 +293,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loaded.current) return;
-    AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
-  }, [data]);
+    AsyncStorage.setItem(storageKey, JSON.stringify(data)).catch(() => {});
+    onChangeRef.current?.(data);
+  }, [data, storageKey]);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  // окреме сховище (учень) повертає програму зовнішнього, коли закривається
+  useEffect(
+    () => () => {
+      // лише вкладене сховище (учень тренера); сховище акаунта нічого не повертає
+      if (parentProgram !== undefined) applyProgram(parentProgram ?? null);
+    },
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
+  // програму ставимо до рендеру екранів, щоб усі бачили однакові дні
+  useMemo(() => { registerPastDays(data.pastDays); applyProgram(data.program); }, [data.program, data.pastDays]);
   const exercises = useMemo(() => [...presetExercises, ...data.customExercises], [data.customExercises]);
   const exerciseById = useCallback((id: string) => exercises.find((e) => e.id === id), [exercises]);
 
@@ -239,12 +339,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const startWorkout = useCallback((date: string, typeId: string) => {
     setData((d) => {
       const existing = d.workouts.find((w) => w.date === date);
+      const plan = startPlan(d, date, typeId);
       if (existing) {
         const hasDone = d.sessions.some((s) => s.date === date);
-        const plan = existing.plan;
-        return { ...d, workouts: d.workouts.map((w) => (w === existing ? { ...w, typeId, plan } : w)) };
+        // поки нічого не записано, при зміні дня підставляємо його план; інакше лишаємо як є
+        // уже щось записано, а обрали інший день: лишаємо зроблене і додаємо вправи нового дня
+        const cur = existing.plan ?? [];
+        const next =
+          existing.typeId === typeId ? (cur.length ? cur : plan)
+          : hasDone ? [...cur, ...plan.filter((id) => !cur.includes(id))]
+          : plan;
+        return { ...d, workouts: d.workouts.map((w) => (w === existing ? { ...w, typeId, plan: next } : w)) };
       }
-      return { ...d, workouts: [...d.workouts, { id: uid(), date, typeId, plan: [] }] };
+      return { ...d, workouts: [...d.workouts, { id: uid(), date, typeId, plan }] };
     });
   }, []);
 
@@ -299,6 +406,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       return { ...next, sessions: next.sessions.filter((s) => !(s.date === date && s.exerciseId === oldId)) };
     });
+  }, []);
+
+  const moveExercise = useCallback((date: string, exerciseId: string, dir: -1 | 1) => {
+    setData((d) =>
+      patchWorkout(d, date, (w) => {
+        const cur = [...planOf(d, w)];
+        const i = cur.indexOf(exerciseId);
+        const j = i + dir;
+        if (i < 0 || j < 0 || j >= cur.length) return w;
+        [cur[i], cur[j]] = [cur[j], cur[i]];
+        return { ...w, plan: cur };
+      }),
+    );
   }, []);
 
   const finishWorkout = useCallback((date: string) => {
@@ -375,8 +495,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setData((d) => ({ ...d, bodyweight: d.bodyweight.filter((b) => b.date !== date) }));
   }, []);
 
+  const addPhoto = useCallback((date: string, uri: string) => {
+    setData((d) => ({ ...d, photos: [...(d.photos ?? []), { id: uid(), date, uri }] }));
+  }, []);
+  const removePhoto = useCallback((id: string) => {
+    setData((d) => ({ ...d, photos: (d.photos ?? []).filter((x) => x.id !== id), photosDeleted: [...(d.photosDeleted ?? []), id] }));
+  }, []);
+  const photos = useMemo(() => [...(data.photos ?? [])].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), [data.photos]);
+
   const setSettings = useCallback((p: Partial<Settings>) => {
     setData((d) => ({ ...d, settings: { ...d.settings, ...p } }));
+  }, []);
+
+  const setProgram = useCallback((p: DayTemplate[] | null, name?: string | null) => {
+    setData((d) => {
+      const next = p && p.length ? p : null;
+      const keep = new Set((next ?? []).map((x) => x.id));
+      // старі дні не губимо: за ними й далі видно назву і колір минулих тренувань
+      const prev = [...(d.pastDays ?? []), ...(d.program ?? [])].filter((x) => !keep.has(x.id));
+      const pastDays = [...new Map(prev.map((x) => [x.id, x])).values()].slice(-40);
+      return { ...d, program: next, pastDays, programName: name === undefined ? d.programName : (name?.trim() || undefined) };
+    });
   }, []);
 
   const getData = useCallback(() => latest.current, []);
@@ -401,15 +540,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => ({
       ready, exercises, sessions: data.sessions, workouts, bodyweight, notes: data.notes, settings: data.settings,
       exerciseById, workoutOn, sessionsOn, historyOf,
-      startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, finishWorkout, reopenWorkout,
+      startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout,
       deleteWorkout, saveSets, deleteSession, addExercise,
       setNote, setBodyweight, removeBodyweight, setSettings, exportJson, importJson, resetAll, getData, applyRemote,
-      updatedAt: data.updatedAt ?? 0,
+      updatedAt: data.updatedAt ?? 0, program: data.program ?? null, programName: data.programName ?? null, setProgram, photos, addPhoto, removePhoto,
     }),
     [ready, exercises, data.sessions, data.notes, data.settings, workouts, bodyweight, exerciseById, workoutOn, sessionsOn,
-      historyOf, startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, finishWorkout, reopenWorkout,
+      historyOf, startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout,
       deleteWorkout, saveSets, deleteSession, addExercise,
-      setNote, setBodyweight, removeBodyweight, setSettings, exportJson, importJson, resetAll, getData, applyRemote, data.updatedAt],
+      setNote, setBodyweight, removeBodyweight, setSettings, exportJson, importJson, resetAll, getData, applyRemote, data.updatedAt,
+      data.program, data.programName, setProgram, photos, addPhoto, removePhoto],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -417,6 +557,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 export function useStore(): Store {
   const s = useContext(Ctx);
-  if (!s) throw new Error('useStore поза StoreProvider');
+  if (!s) throw new Error(tr("useStore поза StoreProvider"));
   return s;
 }

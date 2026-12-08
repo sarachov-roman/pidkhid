@@ -1,4 +1,5 @@
-export type WorkSet = { weight: number; reps: number; /** розминковий підхід: не рахується в рекордах і тоннажі */ warm?: boolean };
+export type WorkSet = { weight: number; reps: number; /** розминковий підхід: не рахується в рекордах і тоннажі */ warm?: boolean; /** як далося: 1 легко, 2 норм, 3 на межі */ feel?: 1 | 2 | 3 };
+import { fmtW, getStepKg, num, pluralTr, tr } from './i18n';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -27,10 +28,10 @@ export function addDays(d: Date, n: number): Date {
 }
 
 const monthsGen = [
-  'січня', 'лютого', 'березня', 'квітня', 'травня', 'червня',
-  'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня',
+  tr("січня"), tr("лютого"), tr("березня"), tr("квітня"), tr("травня"), tr("червня"),
+  tr("липня"), tr("серпня"), tr("вересня"), tr("жовтня"), tr("листопада"), tr("грудня"),
 ];
-const weekdays = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const weekdays = [tr("нд"), tr("пн"), tr("вт"), tr("ср"), tr("чт"), tr("пт"), tr("сб")];
 
 export function formatDay(key: string): string {
   const d = fromDateKey(key);
@@ -44,10 +45,10 @@ export function formatDayShort(key: string): string {
 
 export function relativeDay(key: string, today: string = toDateKey()): string {
   const diff = Math.round((fromDateKey(today).getTime() - fromDateKey(key).getTime()) / 86400000);
-  if (diff === 0) return 'сьогодні';
-  if (diff === 1) return 'вчора';
-  if (diff < 7) return `${diff} ${plural(diff, 'день', 'дні', 'днів')} тому`;
-  if (diff < 14) return 'тиждень тому';
+  if (diff === 0) return tr("сьогодні");
+  if (diff === 1) return tr("вчора");
+  if (diff < 7) return tr("{0} {1} тому", diff, plural(diff, 'день', 'дні', 'днів'));
+  if (diff < 14) return tr("тиждень тому");
   return formatDay(key);
 }
 
@@ -60,6 +61,10 @@ export function weekRangeLabel(start: Date): string {
 }
 
 export function plural(n: number, one: string, few: string, many: string): string {
+  return pluralTr(n, one, few, many);
+}
+
+function pluralUk(n: number, one: string, few: string, many: string): string {
   const n10 = n % 10;
   const n100 = n % 100;
   if (n10 === 1 && n100 !== 11) return one;
@@ -69,9 +74,10 @@ export function plural(n: number, one: string, few: string, many: string): strin
 
 /** 57.5 → "57,5"; 60 → "60" */
 export function fmtNum(n: number): string {
-  const r = Math.round(n * 100) / 100;
-  return String(r).replace('.', ',');
+  return num(n);
 }
+
+export { fmtW } from './i18n';
 
 /** 12840 → "12 840" */
 export function fmtInt(n: number): string {
@@ -79,9 +85,9 @@ export function fmtInt(n: number): string {
 }
 
 export function fmtSet(s: WorkSet, timed = false): string {
-  const tail = timed ? `${s.reps}с` : `${s.reps}`;
+  const tail = timed ? tr("{0}с", s.reps) : `${s.reps}`;
   if (!s.weight) return tail;
-  return `${fmtNum(s.weight)}×${tail}`;
+  return `${fmtW(s.weight)}×${tail}`;
 }
 
 /** Робочі підходи (без розминки) */
@@ -91,7 +97,7 @@ export function fmtSets(sets: WorkSet[], timed = false): string {
   const ws = workSets(sets);
   const list = ws.length ? ws : sets;
   // вправи з власною вагою: "10, 9, 8 повт"
-  if (list.length && list.every((s) => !s.weight)) return `${list.map((s) => s.reps).join(', ')} ${timed ? 'с' : 'повт'}`;
+  if (list.length && list.every((s) => !s.weight)) return `${list.map((s) => s.reps).join(', ')} ${timed ? tr("с") : tr("повт")}`;
   return list.map((s) => fmtSet(s, timed)).join(' / ');
 }
 
@@ -133,18 +139,27 @@ export function platesPerSide(weight: number, bar = 20): number[] | null {
 }
 
 /** Що спробувати цього разу, щоб рухатися вперед (подвійна прогресія) */
-export function suggestNext(prev: WorkSet[], timed = false): { weight: number; reps: number; reason: string } | null {
+export function suggestNext(prev: WorkSet[], timed = false, dumbbell = false): { weight: number; reps: number; reason: string } | null {
   const ws = workSets(prev);
   if (!ws.length) return null;
   const top = topWeight(ws);
+  // гантелі: якщо в залі крок 2 кг (16, 18…), а не 2,5 — додаємо 2
+  const step = dumbbell && top % 2 === 0 && top % 5 !== 0 ? 2 : getStepKg();
   const atTop = ws.filter((s) => s.weight === top);
   const minReps = Math.min(...atTop.map((s) => s.reps));
-  if (timed) return { weight: top, reps: minReps + 5, reason: 'Спробуй втриматися на 5 секунд довше' };
-  if (top === 0) return { weight: 0, reps: minReps + 1, reason: 'Спробуй зробити на 1 повтор більше' };
-  if (minReps >= 10 && atTop.length >= 2) {
-    return { weight: top + 2.5, reps: 8, reason: `Усі підходи на 10+ повторів. Час додати 2,5 кг` };
+  if (timed) return { weight: top, reps: minReps + 5, reason: tr("Спробуй втриматися на 5 секунд довше") };
+  if (top === 0) return { weight: 0, reps: minReps + 1, reason: tr("Спробуй зробити на 1 повтор більше") };
+  const feels = atTop.map((s) => s.feel).filter((f): f is 1 | 2 | 3 => !!f);
+  if (feels.length >= Math.ceil(atTop.length / 2) && feels.every((f) => f === 1)) {
+    return { weight: top + step, reps: minReps, reason: tr("Минулого разу все було легко. Додай {0} кг", num(step)) };
   }
-  return { weight: top, reps: minReps + 1, reason: `Та сама вага, але хоч на 1 повтор більше в слабшому підході` };
+  if (feels.length && feels.filter((f) => f === 3).length * 2 >= atTop.length) {
+    return { weight: top, reps: minReps, reason: tr("Минулого разу було на межі. Закріпи ту саму вагу й повтори") };
+  }
+  if (minReps >= 10 && atTop.length >= 2) {
+    return { weight: top + step, reps: 8, reason: tr("Усі підходи на 10+ повторів. Час додати {0} кг", num(step)) };
+  }
+  return { weight: top, reps: minReps + 1, reason: tr("Та сама вага, але хоч на 1 повтор більше в слабшому підході") };
 }
 
 export type PRKind = 'weight' | '1rm';
@@ -196,7 +211,7 @@ export function computePRs(sessions: { exerciseId: string; date: string; sets: W
 /** 3120000 → "52 хв", 4500000 → "1 год 15 хв" */
 export function fmtDuration(ms: number): string {
   const m = Math.max(1, Math.round(ms / 60000));
-  return m >= 60 ? `${Math.floor(m / 60)} год ${String(m % 60).padStart(2, '0')} хв` : `${m} хв`;
+  return m >= 60 ? tr("{0} год {1} хв", Math.floor(m / 60), String(m % 60).padStart(2, '0')) : tr("{0} хв", m);
 }
 
 /** 83 → "1:23" */
@@ -211,7 +226,7 @@ export function parseNum(text: string): number | null {
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
-const weekdaysLong = ['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', "п'ятниця", 'субота'];
+const weekdaysLong = [tr("неділя"), tr("понеділок"), tr("вівторок"), tr("середа"), tr("четвер"), tr("п'ятниця"), tr("субота")];
 
 /** «вівторок, 3 листопада» */
 export function formatDayLong(key: string): string {
@@ -222,9 +237,9 @@ export function formatDayLong(key: string): string {
 /** «Сьогодні», «Вчора», «Завтра» або «Вівторок» */
 export function dayTitle(key: string, today: string = toDateKey()): string {
   const diff = Math.round((fromDateKey(today).getTime() - fromDateKey(key).getTime()) / 86400000);
-  if (diff === 0) return 'Сьогодні';
-  if (diff === 1) return 'Вчора';
-  if (diff === -1) return 'Завтра';
+  if (diff === 0) return tr("Сьогодні");
+  if (diff === 1) return tr("Вчора");
+  if (diff === -1) return tr("Завтра");
   const w = weekdaysLong[fromDateKey(key).getDay()];
   return w[0].toUpperCase() + w.slice(1);
 }
@@ -236,4 +251,19 @@ export function shiftDate(key: string, days: number): string {
 /** Скільки разів: «1 вправа», «3 вправи», «5 вправ» */
 export function countOf(n: number, one: string, few: string, many: string): string {
   return `${n} ${plural(n, one, few, many)}`;
+}
+
+/** Що було на робочій (найбільшій) вазі: найкращий підхід, сума повторів, кількість підходів */
+export function topStats(sets: WorkSet[]) {
+  const ws = workSets(sets);
+  const top = topWeight(ws);
+  const at = ws.filter((x) => x.weight === top);
+  return { top, best: Math.max(0, ...at.map((x) => x.reps)), reps: at.reduce((n, x) => n + x.reps, 0), n: at.length, vol: volume(sets) };
+}
+
+/** >0 — сьогодні сильніше, <0 — слабше: робоча вага → найкращий підхід на ній → повтори на ній → об’єм */
+export function cmpProgress(a: WorkSet[], b: WorkSet[]): number {
+  const x = topStats(a);
+  const y = topStats(b);
+  return x.top - y.top || x.best - y.best || x.reps - y.reps || x.vol - y.vol;
 }

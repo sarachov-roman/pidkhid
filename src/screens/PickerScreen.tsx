@@ -7,12 +7,18 @@ import { useStore } from '../store';
 import { colors, fonts, GroupId, groupById, groups } from '../theme';
 import { templateById } from '../data/templates';
 import { fmtSets, relativeDay } from '../utils';
+import { tr } from '../i18n';
+import { similarTo } from '../components/ExerciseArt';
+import { Equip, equipList, equipName, equipOf } from '../data/exerciseInfo';
+import { useFavs } from '../favorites';
 
-export function PickerScreen({ date, onBack, onOpen }: { date: string; onBack: () => void; onOpen: (exerciseId: string) => void }) {
+export function PickerScreen({ date, onBack, onOpen, swapFor }: { date: string; onBack: () => void; onOpen: (exerciseId: string) => void; swapFor?: string }) {
   const { exercises, sessions, addExercise, workoutOn, planFor, workouts } = useStore();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  const [eq, setEq] = useState<Equip | null>(null);
+  const favs = useFavs();
 
   const lastSession = useMemo(() => {
     const m = new Map<string, (typeof sessions)[number]>();
@@ -26,15 +32,16 @@ export function PickerScreen({ date, onBack, onOpen }: { date: string; onBack: (
 
   const q = query.trim().toLowerCase();
   const matches = (name: string) => !q || q.split(/\s+/).every((w) => name.toLowerCase().includes(w));
+  const passEq = (id: string) => !eq || equipOf(id) === eq;
   const exactMatch = exercises.some((e) => e.name.toLowerCase() === q);
 
   // Один спільний список без розбиття за групами м'язів:
   // спершу те, що вже робив (найсвіжіше зверху), далі решта за абеткою.
   const recent = exercises
-    .filter((e) => lastDone.has(e.id) && matches(e.name))
+    .filter((e) => lastDone.has(e.id) && matches(e.name) && passEq(e.id))
     .sort((a, b) => (lastDone.get(b.id)! > lastDone.get(a.id)! ? 1 : -1));
   const rest = exercises
-    .filter((e) => !lastDone.has(e.id) && matches(e.name))
+    .filter((e) => !lastDone.has(e.id) && matches(e.name) && passEq(e.id))
     .sort((a, b) => a.name.localeCompare(b.name, 'uk'));
   const nothing = recent.length === 0 && rest.length === 0;
 
@@ -46,8 +53,15 @@ export function PickerScreen({ date, onBack, onOpen }: { date: string; onBack: (
   const lastTime = q ? [] : lastIds.map((id) => exercises.find((e) => e.id === id)).filter((e): e is (typeof exercises)[number] => !!e);
   const dayIds = [...new Set(tpl.blocks.flatMap((b) => b.ids))].filter((id) => !inPlan.has(id) && !lastIds.includes(id));
   const fromDay = q ? [] : exercises.filter((e) => dayIds.includes(e.id)).sort((a, b) => dayIds.indexOf(a.id) - dayIds.indexOf(b.id));
-  const shownRest = rest.filter((e) => !fromDay.includes(e) && !lastTime.includes(e) && !inPlan.has(e.id));
-  const shownRecent = recent.filter((e) => !fromDay.includes(e) && !lastTime.includes(e) && !inPlan.has(e.id));
+  // заміна: спершу схожі вправи на ті самі м'язи (коли тренажер зайнятий)
+  const swapEx = swapFor ? exercises.find((e) => e.id === swapFor) : undefined;
+  const similar = swapEx && !q ? similarTo(swapEx, exercises.filter((e) => passEq(e.id) && !inPlan.has(e.id))) : [];
+  const favList = favs
+    .map((id) => exercises.find((e) => e.id === id))
+    .filter((e): e is (typeof exercises)[number] => !!e && matches(e.name) && passEq(e.id) && !inPlan.has(e.id) && !similar.includes(e) && !favIds.has(e.id));
+  const favIds = new Set(favList.map((e) => e.id));
+  const shownRest = rest.filter((e) => !fromDay.includes(e) && !lastTime.includes(e) && !inPlan.has(e.id) && !similar.includes(e) && !favIds.has(e.id));
+  const shownRecent = recent.filter((e) => !fromDay.includes(e) && !lastTime.includes(e) && !inPlan.has(e.id) && !similar.includes(e) && !favIds.has(e.id));
 
   const create = (gid: GroupId) => {
     const ex = addExercise(query, gid);
@@ -63,7 +77,7 @@ export function PickerScreen({ date, onBack, onOpen }: { date: string; onBack: (
       <ExerciseRow
         key={e.id}
         exercise={e}
-        meta={d && ls ? `${relativeDay(d)}: ${fmtSets(ls.sets, e.timed)}` : `${g.name}, ще не робив`}
+        meta={d && ls ? `${relativeDay(d)}: ${fmtSets(ls.sets, e.timed)}` : tr("ще не робив")}
         onPress={() => onOpen(e.id)}
         last={i === list.length - 1}
       />
@@ -72,57 +86,74 @@ export function PickerScreen({ date, onBack, onOpen }: { date: string; onBack: (
 
   return (
     <View style={{ flex: 1, paddingTop: insets.top }}>
-      <Header onBack={onBack} title="Вибір вправи" />
+      <Header onBack={onBack} title={swapEx ? tr("Заміна вправи") : tr("Вибір вправи")} />
 
       <View style={st.searchWrap}>
         <TextInput
           value={query}
           onChangeText={(t) => { setQuery(t); setCreating(false); }}
-          placeholder={`Пошук серед ${exercises.length} вправ, наприклад «жим»`}
+          placeholder={tr("Пошук серед {0} вправ, наприклад «жим»", exercises.length)}
           placeholderTextColor={colors.faint}
           style={st.search}
           autoCorrect={false}
           autoFocus={Platform.OS === 'web'}
           returnKeyType="search"
-          accessibilityLabel="Пошук вправи"
+          accessibilityLabel={tr("Пошук вправи")}
         />
       </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={st.eqRow}>
+        {equipList.map((x) => (
+          <Chip key={x.id} label={equipName(x.id)} active={eq === x.id} onPress={() => setEq(eq === x.id ? null : x.id)} />
+        ))}
+      </ScrollView>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+        {similar.length > 0 && swapEx && (
+          <>
+            <SectionTitle hint={`${similar.length}`}>{tr("Схожі на «{0}»", swapEx.name)}</SectionTitle>
+            <RowGroup>{similar.map(row)}</RowGroup>
+          </>
+        )}
+        {favList.length > 0 && (
+          <>
+            <SectionTitle hint={`${favList.length}`}>{tr("Улюблені")}</SectionTitle>
+            <RowGroup>{favList.map(row)}</RowGroup>
+          </>
+        )}
         {lastTime.length > 0 && prevW && (
           <>
-            <SectionTitle hint={`${lastTime.length}`}>{`Було ${relativeDay(prevW.date)}, ${tpl.short.toLowerCase()}`}</SectionTitle>
+            <SectionTitle hint={`${lastTime.length}`}>{tr("Було {0}, {1}", relativeDay(prevW.date), tpl.short.toLowerCase())}</SectionTitle>
             <RowGroup>{lastTime.map(row)}</RowGroup>
           </>
         )}
         {fromDay.length > 0 && (
           <>
-            <SectionTitle hint={`${fromDay.length}`}>{tpl.id === 'free' ? 'З плану' : `З цього дня, ${tpl.short.toLowerCase()}`}</SectionTitle>
+            <SectionTitle hint={`${fromDay.length}`}>{tpl.id === 'free' ? tr("З плану") : tr("З цього дня, {0}", tpl.short.toLowerCase())}</SectionTitle>
             <RowGroup>{fromDay.map(row)}</RowGroup>
           </>
         )}
         {shownRecent.length > 0 && (
           <>
-            <SectionTitle hint={`${shownRecent.length}`}>Ти вже робив</SectionTitle>
+            <SectionTitle hint={`${shownRecent.length}`}>{tr("Ти вже робив")}</SectionTitle>
             <RowGroup>{shownRecent.map(row)}</RowGroup>
           </>
         )}
         {shownRest.length > 0 && (
           <>
-            <SectionTitle hint={`${shownRest.length}`}>{shownRecent.length > 0 || fromDay.length > 0 ? 'Інші вправи' : 'Усі вправи'}</SectionTitle>
+            <SectionTitle hint={`${shownRest.length}`}>{shownRecent.length > 0 || fromDay.length > 0 ? tr("Інші вправи") : tr("Усі вправи")}</SectionTitle>
             <RowGroup>{shownRest.map(row)}</RowGroup>
           </>
         )}
 
         {q.length > 1 && !exactMatch && (
           <View style={st.createBox}>
-            {nothing && <Text style={st.notFound}>Такої вправи немає у списку. Можна додати свою.</Text>}
+            {nothing && <Text style={st.notFound}>{tr("Такої вправи немає у списку. Можна додати свою.")}</Text>}
             {!creating ? (
-              <Button kind="ghost" label={`Додати «${query.trim()}»`} onPress={() => setCreating(true)} />
+              <Button kind="ghost" label={tr("Додати «{0}»", query.trim())} onPress={() => setCreating(true)} />
             ) : (
               <>
-                <Text style={st.createLabel}>Яка група м'язів?</Text>
-                <Text style={st.createHint}>Від неї залежить лише колір смужки біля назви.</Text>
+                <Text style={st.createLabel}>{tr("Яка група м'язів?")}</Text>
+                <Text style={st.createHint}>{tr("Від неї залежить лише колір смужки біля назви.")}</Text>
                 <View style={st.createGroups}>
                   {groups.map((g) => (
                     <Chip key={g.id} label={g.name} color={g.color} onPress={() => create(g.id)} />
@@ -138,6 +169,7 @@ export function PickerScreen({ date, onBack, onOpen }: { date: string; onBack: (
 }
 
 function Chip({ label, color, active, onPress }: { label: string; color?: string; active?: boolean; onPress: () => void }) {
+  void color;
   return (
     <Tap
       onPress={onPress}
@@ -145,13 +177,13 @@ function Chip({ label, color, active, onPress }: { label: string; color?: string
       accessibilityRole="button"
       accessibilityState={{ selected: !!active }}
     >
-      {color ? <View style={[st.dot, { backgroundColor: color }]} /> : null}
       <Text style={[st.chipText, active && { color: colors.bg }]}>{label}</Text>
     </Tap>
   );
 }
 
 const st = StyleSheet.create({
+  eqRow: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
   searchWrap: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4 },
   search: {
     height: 48, borderRadius: 12, backgroundColor: colors.surface, color: colors.ink,
@@ -166,7 +198,7 @@ const st = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5, marginRight: 8 },
   createBox: { marginHorizontal: 16, marginTop: 24 },
   notFound: { color: colors.muted, fontSize: 15, marginBottom: 12 },
-  createLabel: { color: colors.ink, fontFamily: fonts.displaySemi, fontSize: 20 },
+  createLabel: { color: colors.ink, fontFamily: fonts.displaySemi, fontSize: 14 },
   createHint: { color: colors.muted, fontSize: 14, marginTop: 4, marginBottom: 12 },
   createGroups: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

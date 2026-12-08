@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { colors, fonts } from '../theme';
 import { fmtNum, formatDay } from '../utils';
+import { tr } from '../i18n';
 
 /** Простий лінійний графік прогресу: одна лінія, підписані перша, остання й найкраща точки */
 export function ProgressChart({
@@ -39,7 +40,7 @@ export function ProgressChart({
         </Text>
         <Text style={[st.change, { color: change > 0 ? colors.up : change < 0 ? colors.down : colors.muted }]}>
           {change > 0 ? '+' : change < 0 ? '−' : ''}
-          {fmtNum(Math.abs(change))} {unit} з {formatDay(first.date)}
+          {fmtNum(Math.abs(change))} {unit}{' '}{tr("з")}{' '}{formatDay(first.date)}
         </Text>
       </View>
       <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: h }}>
@@ -71,7 +72,7 @@ export function ProgressChart({
       </View>
       <View style={st.axis}>
         <Text style={st.axisText}>{formatDay(first.date)}</Text>
-        <Text style={st.axisText}>макс. {fmtNum(max)} {unit}</Text>
+        <Text style={st.axisText}>{tr("макс.")}{' '}{fmtNum(max)} {unit}</Text>
         <Text style={st.axisText}>{formatDay(last.date)}</Text>
       </View>
     </View>
@@ -80,8 +81,8 @@ export function ProgressChart({
 
 const st = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 6 },
-  big: { color: colors.ink, fontFamily: fonts.display, fontSize: 34 },
-  unit: { fontSize: 18, color: colors.muted, fontFamily: fonts.displayMedium },
+  big: { color: colors.ink, fontFamily: fonts.display, fontSize: 24, letterSpacing: -0.6 },
+  unit: { fontSize: 13, color: colors.muted, fontFamily: fonts.displayMedium },
   change: { fontSize: 14, fontWeight: '600' },
   axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
   axisText: { color: colors.faint, fontSize: 12 },

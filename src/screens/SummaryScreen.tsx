@@ -9,7 +9,10 @@ import { useStore } from '../store';
 import { alpha, colors, fonts, mix, radius } from '../theme';
 import {
   best1RM, fmtDuration, fmtInt, fmtNum, fmtSets, formatDay, formatDayLong, markPRs, topWeight, volume, workSets,
+  cmpProgress,
 } from '../utils';
+import { fmtW, toV, tr } from '../i18n';
+import { drawWorkoutCard, shareCanvas } from '../monthCard';
 
 /** Підсумок тренування: що вийшло, рекорди і порівняння з минулим разом */
 export function SummaryScreen({
@@ -24,14 +27,20 @@ export function SummaryScreen({
   const { workoutOn, sessionsOn, historyOf, exerciseById, workouts, reopenWorkout } = useStore();
   const insets = useSafeAreaInsets();
   const [copied, setCopied] = useState(false);
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
   const workout = workoutOn(date);
   const t = templateById(workout?.typeId ?? 'free');
   const done = sessionsOn(date);
   const setsCount = done.reduce((n, s) => n + workSets(s.sets).length, 0);
   const vol = done.reduce((n, s) => n + volume(s.sets), 0);
   const prevW = workouts.find((w) => w.typeId === t.id && w.date < date);
-  const prevVol = prevW ? sessionsOn(prevW.date).reduce((n, s) => n + volume(s.sets), 0) : 0;
-  const volDelta = prevVol > 0 && vol > 0 ? Math.round(((vol - prevVol) / prevVol) * 100) : null;
+  // порівнюємо лише вправи, які є в обох тренуваннях, — інакше недороблене тренування завжди «▼»
+  const prevS = prevW ? sessionsOn(prevW.date) : [];
+  const both = new Set(prevS.map((s) => s.exerciseId).filter((id) => done.some((d) => d.exerciseId === id)));
+  const prevVol = prevS.filter((s) => both.has(s.exerciseId)).reduce((n, s) => n + volume(s.sets), 0);
+  const curVol = done.filter((s) => both.has(s.exerciseId)).reduce((n, s) => n + volume(s.sets), 0);
+  const volDelta = prevVol > 0 && curVol > 0 ? Math.round(((curVol - prevVol) / prevVol) * 100) : null;
+  const partial = both.size < new Set(prevS.map((s) => s.exerciseId)).size;
   const duration = workout?.startedAt && (workout.finishedAt ?? workout.endedAt) ? (workout.finishedAt ?? workout.endedAt!) - workout.startedAt : 0;
 
   const items = done.map((s) => {
@@ -40,14 +49,14 @@ export function SummaryScreen({
     return { s, ex, prev: past[0], pr: markPRs(s.sets, past).some(Boolean) };
   });
   const records = items.filter((x) => x.pr && x.ex);
-  const better = items.filter((x) => x.prev && (topWeight(x.s.sets) > topWeight(x.prev.sets) || (topWeight(x.s.sets) === topWeight(x.prev.sets) && workSets(x.s.sets).reduce((n, y) => n + y.reps, 0) > workSets(x.prev.sets).reduce((n, y) => n + y.reps, 0)))).length;
+  const better = items.filter((x) => x.prev && cmpProgress(x.s.sets, x.prev.sets) > 0).length;
 
   const text = () =>
     [
       `${t.id === 'free' ? t.name : `${t.short}: ${t.name}`}, ${formatDayLong(date)}`,
       ...items.map((x) => (x.ex ? `${x.ex.name}: ${fmtSets(x.s.sets, x.ex.timed)}` : '')),
-      workout?.extras?.length ? `Додатково: ${workout.extras.map(extraLabel).join(', ').toLowerCase()}` : '',
-      `Разом: ${setsCount} підходів, ${fmtInt(vol)} кг${duration ? `, ${fmtDuration(duration)}` : ''}`,
+      workout?.extras?.length ? tr("Додатково: {0}", workout.extras.map(extraLabel).join(', ').toLowerCase()) : '',
+      tr("Разом: {0} підходів, {1} кг{2}", setsCount, fmtInt(toV(vol)), duration ? `, ${fmtDuration(duration)}` : ''),
     ]
       .filter(Boolean)
       .join('\n');
@@ -63,47 +72,66 @@ export function SummaryScreen({
     }
   };
 
+  const shareImg = async () => {
+    try {
+      const c = await drawWorkoutCard({
+        kicker: t.id === 'free' ? t.name : t.short,
+        title: t.id === 'free' ? formatDayLong(date) : t.name,
+        date: formatDayLong(date),
+        color: t.color,
+        duration: duration > 60000 ? fmtDuration(duration) : null,
+        sets: setsCount,
+        kg: vol,
+        records: records.length,
+        items: items.filter((x) => x.ex).map((x) => ({ name: x.ex!.name, sets: fmtSets(x.s.sets, x.ex!.timed), pr: x.pr })),
+      });
+      const r = await shareCanvas(c, `nextset-${date}.png`);
+      setShareMsg(r === 'saved' ? tr("Картинку збережено в «Завантаження».") : r === 'failed' ? tr("Не вийшло створити картинку.") : null);
+    } catch {
+      setShareMsg(tr("Не вийшло створити картинку."));
+    }
+  };
+
   return (
     <View style={{ flex: 1, paddingTop: insets.top }}>
       <Header onBack={onBack} title={formatDay(date)} />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
         <View style={[st.hero, { backgroundColor: mix(t.color, colors.surface, 0.17), borderColor: alpha(t.color, 0.4) }]}>
           <Text style={[st.kicker, { color: t.color }]}>{t.id === 'free' ? t.name : t.short}</Text>
-          <Text style={st.title}>{workout?.finishedAt ? 'Тренування завершено' : 'Підсумок дня'}</Text>
+          <Text style={st.title}>{workout?.finishedAt ? tr("Тренування завершено") : tr("Підсумок дня")}</Text>
           <Text style={st.sub}>{t.id === 'free' ? formatDayLong(date) : `${t.name}, ${formatDayLong(date)}`}</Text>
           <View style={st.stats}>
-            {duration > 60000 ? <Big value={fmtDuration(duration)} label="тривалість" /> : null}
-            <Big value={String(setsCount)} label="підходів" />
-            <Big value={fmtInt(vol)} label="кг об'єму" />
+            {duration > 60000 ? <Big value={fmtDuration(duration)} label={tr("тривалість")} /> : null}
+            <Big value={String(setsCount)} label={tr("підходів")} />
+            <Big value={fmtInt(toV(vol))} label={tr("кг об'єму")} />
           </View>
           {volDelta !== null && (
             <Text style={[st.delta, { color: volDelta >= 0 ? colors.up : colors.down }]}>
-              {volDelta >= 0 ? '▲' : '▼'} {Math.abs(volDelta)}% об'єму до минулого разу ({formatDay(prevW!.date)})
+              {volDelta >= 0 ? '▲' : '▼'} {Math.abs(volDelta)}{partial ? tr("% об'єму в тих самих вправах, що й {0}", formatDay(prevW!.date)) : <>{tr("% об'єму до минулого разу (")}{formatDay(prevW!.date)})</>}
             </Text>
           )}
         </View>
 
         {records.length > 0 && (
           <>
-            <SectionTitle hint={`${records.length}`}>Нові рекорди</SectionTitle>
+            <SectionTitle hint={`${records.length}`}>{tr("Нові рекорди")}</SectionTitle>
             <Card style={st.group}>
               {records.map((x, i) => (
                 <View key={x.s.id} style={[st.recRow, i < records.length - 1 && st.divider]}>
-                  <View style={st.recIcon}><Icon name="trophy" size={18} color={colors.gold} /></View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={st.name} numberOfLines={1}>{x.ex!.name}</Text>
-                    <Text style={st.meta}>розрахунковий максимум ≈ {fmtNum(Math.round(best1RM(x.s.sets) * 2) / 2)} кг</Text>
+                    <Text style={st.meta}>{tr("розрахунковий максимум ≈")}{' '}{fmtW(Math.round(best1RM(x.s.sets) * 2) / 2)}{' '}{tr("кг")}</Text>
                   </View>
-                  <Text style={st.recVal}>{fmtNum(topWeight(x.s.sets))} <Text style={st.recUnit}>кг</Text></Text>
+                  <Text style={st.recVal}>{fmtW(topWeight(x.s.sets))} <Text style={st.recUnit}>{tr("кг")}</Text></Text>
                 </View>
               ))}
             </Card>
           </>
         )}
 
-        <SectionTitle hint={items.some((x) => x.prev) ? `${better} з ${items.filter((x) => x.prev).length} краще, ніж було` : undefined}>Вправи</SectionTitle>
+        <SectionTitle hint={items.some((x) => x.prev) ? tr("{0} / {1} краще, ніж було", better, items.filter((x) => x.prev).length) : undefined}>{tr("Вправи")}</SectionTitle>
         {items.length === 0 ? (
-          <Text style={st.empty}>У цей день ще нічого не записано.</Text>
+          <Text style={st.empty}>{tr("У цей день ще нічого не записано.")}</Text>
         ) : (
           <Card style={st.group}>
             {items.map((x, i) =>
@@ -121,7 +149,7 @@ export function SummaryScreen({
         )}
 
         {workout?.extras?.length ? (
-          <Text style={st.extras}>Додатково: {workout.extras.map(extraLabel).join(', ').toLowerCase()}</Text>
+          <Text style={st.extras}>{tr("Додатково:")}{' '}{workout.extras.map(extraLabel).join(', ').toLowerCase()}</Text>
         ) : null}
         {workout?.note ? (
           <Card style={[st.group, { padding: 14, marginTop: 12 }]}>
@@ -130,17 +158,21 @@ export function SummaryScreen({
         ) : null}
 
         <View style={st.actions}>
-          <Button kind="ghost" icon={copied ? 'check' : 'copy'} label={copied ? 'Скопійовано' : 'Скопіювати підсумок'} onPress={copy} style={{ height: 48 }} />
+          {Platform.OS === 'web' && items.length > 0 ? (
+            <Button icon="upload" label={tr("Поділитись картинкою")} color={t.color} onPress={shareImg} style={{ height: 48 }} />
+          ) : null}
+          {shareMsg ? <Text style={st.shareMsg}>{shareMsg}</Text> : null}
+          <Button kind="ghost" icon={copied ? 'check' : 'copy'} label={copied ? tr("Скопійовано") : tr("Скопіювати підсумок")} onPress={copy} style={{ height: 48 }} />
           {workout?.finishedAt ? (
             <Tap onPress={() => { reopenWorkout(date); onBack(); }} hitSlop={8} style={{ alignSelf: 'center', marginTop: 6 }}>
-              <Text style={st.reopen}>Повернутися до тренування й дописати</Text>
+              <Text style={st.reopen}>{tr("Повернутися до тренування й дописати")}</Text>
             </Tap>
           ) : null}
         </View>
       </ScrollView>
 
       <View style={[st.dock, { paddingBottom: insets.bottom + 12 }]}>
-        <Button label="Готово" icon="check" color={t.color} onPress={onDone} />
+        <Button label={tr("Готово")} icon="check" color={t.color} onPress={onDone} />
       </View>
     </View>
   );
@@ -158,26 +190,27 @@ function Big({ value, label }: { value: string; label: string }) {
 const st = StyleSheet.create({
   hero: { marginHorizontal: 16, marginTop: 6, padding: 22, borderRadius: 26, borderWidth: 1 },
   kicker: { fontSize: 14, fontWeight: '700' },
-  title: { color: colors.ink, fontFamily: fonts.display, fontSize: 38, lineHeight: 42, marginTop: 4 },
+  title: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 27, letterSpacing: 0.3, lineHeight: 30, marginTop: 4 },
   sub: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4 },
   stats: { flexDirection: 'row', gap: 12, marginTop: 20 },
-  bigNum: { color: colors.ink, fontFamily: fonts.display, fontSize: 30, lineHeight: 34 },
+  bigNum: { color: colors.ink, fontFamily: fonts.display, fontSize: 22, letterSpacing: -0.5, lineHeight: 24 },
   bigLabel: { color: colors.muted, fontSize: 12, marginTop: 1 },
   delta: { fontSize: 14, fontWeight: '700', marginTop: 14 },
   group: { marginHorizontal: 16, overflow: 'hidden' },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   recRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 14 },
   recIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: alpha(colors.gold, 0.14), alignItems: 'center', justifyContent: 'center' },
-  recVal: { color: colors.ink, fontFamily: fonts.display, fontSize: 24 },
-  recUnit: { color: colors.muted, fontSize: 14, fontFamily: fonts.displayMedium },
+  recVal: { color: colors.ink, fontFamily: fonts.display, fontSize: 17 },
+  recUnit: { color: colors.muted, fontSize: 10, fontFamily: fonts.displayMedium },
   exRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 14 },
   name: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   meta: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  sets: { color: colors.ink, opacity: 0.85, fontFamily: fonts.displayMedium, fontSize: 17, marginTop: 2 },
+  sets: { color: colors.ink, opacity: 0.85, fontFamily: fonts.displayMedium, fontSize: 13, marginTop: 2 },
   empty: { color: colors.muted, fontSize: 15, paddingHorizontal: 20 },
   extras: { color: colors.muted, fontSize: 14, paddingHorizontal: 20, marginTop: 14 },
   note: { color: colors.ink, fontSize: 14, lineHeight: 20 },
   actions: { paddingHorizontal: 16, marginTop: 18, gap: 8 },
+  shareMsg: { color: colors.muted, fontSize: 13, textAlign: 'center' },
   reopen: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
   dock: {
     position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, backgroundColor: colors.bg,

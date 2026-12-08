@@ -4,6 +4,7 @@ import { templateById } from '../data/templates';
 import { useStore } from '../store';
 import { colors, groups } from '../theme';
 import { addDays, fmtNum, toDateKey, weekStart, workSets } from '../utils';
+import { tr } from '../i18n';
 
 /** Теплова карта: кожен квадратик це день, колір відповідає дню тренування */
 export function Heatmap({ weeks = 16 }: { weeks?: number }) {
@@ -54,7 +55,7 @@ export function GroupBars() {
       .sort((a, b) => b.perWeek - a.perWeek);
   }, [sessions, exerciseById]);
 
-  if (!rows.length) return <Text style={st.empty}>Тут з'явиться розподіл навантаження по групах м'язів.</Text>;
+  if (!rows.length) return <Text style={st.empty}>{tr("Тут з'явиться розподіл навантаження по групах м'язів.")}</Text>;
   const max = Math.max(...rows.map((r) => r.perWeek));
   return (
     <View style={{ gap: 12 }}>
@@ -67,7 +68,7 @@ export function GroupBars() {
           <Text style={st.barVal}>{fmtNum(Math.round(perWeek * 10) / 10)}</Text>
         </View>
       ))}
-      <Text style={st.barHint}>робочих підходів на тиждень, у середньому за 4 тижні</Text>
+      <Text style={st.barHint}>{tr("Скільки робочих підходів на тиждень отримує кожна група (середнє за 4 тижні). Для росту зазвичай радять 10–20.")}</Text>
     </View>
   );
 }
@@ -78,9 +79,9 @@ const st = StyleSheet.create({
   heatCell: { width: '100%', aspectRatio: 1, borderRadius: 4 },
   empty: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  barName: { width: 56, color: colors.ink, fontSize: 14, fontWeight: '600' },
+  barName: { width: 76, color: colors.ink, fontSize: 14, fontWeight: '600' },
   barTrack: { flex: 1, height: 12, borderRadius: 6, backgroundColor: colors.surfaceHi, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 6 },
   barVal: { width: 34, textAlign: 'right', color: colors.muted, fontSize: 14, fontWeight: '600' },
-  barHint: { color: colors.faint, fontSize: 12 },
+  barHint: { color: colors.faint, fontSize: 12, lineHeight: 17 },
 });

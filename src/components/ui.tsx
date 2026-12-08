@@ -1,7 +1,9 @@
 import React from 'react';
 import { Platform, Pressable, PressableProps, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
-import { colors, fonts, radius } from '../theme';
+import { colors, fonts, radius, textOn } from '../theme';
+import { BRAND, Grad, gradOf } from './Glow';
 import { Icon, IconName } from './Icon';
+import { tr } from '../i18n';
 
 export function Tap({ style, children, ...rest }: PressableProps & { style?: StyleProp<ViewStyle> }) {
   return (
@@ -24,9 +26,8 @@ export function Header({ title, onBack, right }: { title?: string; onBack?: () =
     <View style={s.header}>
       <View style={{ width: 104 }}>
         {onBack ? (
-          <Tap onPress={onBack} style={s.back} hitSlop={10} accessibilityRole="button" accessibilityLabel="Назад">
-            <Icon name="left" size={18} />
-            <Text style={s.backText}>Назад</Text>
+          <Tap onPress={onBack} style={s.back} hitSlop={10} accessibilityRole="button" accessibilityLabel={tr("Назад")}>
+            <Icon name="left" size={20} color={colors.ink} />
           </Tap>
         ) : null}
       </View>
@@ -36,10 +37,13 @@ export function Header({ title, onBack, right }: { title?: string; onBack?: () =
   );
 }
 
-export function SectionTitle({ children, hint }: { children: React.ReactNode; hint?: string }) {
+export function SectionTitle({ children, hint, style }: { children: React.ReactNode; hint?: string; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={s.sectionTitleRow}>
-      <Text style={s.sectionTitle}>{children}</Text>
+    <View style={[s.sectionTitleRow, style]}>
+      <View style={s.sectionLeft}>
+        <View style={s.sectionMark} />
+        <Text style={s.sectionTitle}>{children}</Text>
+      </View>
       {hint ? <Text style={s.sectionHint}>{hint}</Text> : null}
     </View>
   );
@@ -66,11 +70,11 @@ export function Button({
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
   disabled?: boolean;
-  /** Колір кнопки (наприклад, колір дня) замість білого */
+  /** Колір кнопки (наприклад, колір дня) замість фірмового */
   color?: string;
   icon?: IconName;
 }) {
-  const fg = kind === 'primary' ? colors.bg : kind === 'danger' ? colors.down : colors.ink;
+  const fg = kind === 'primary' ? textOn(color ?? BRAND[0]) : kind === 'danger' ? colors.down : colors.ink;
   return (
     <Tap
       onPress={onPress}
@@ -78,11 +82,12 @@ export function Button({
       accessibilityRole="button"
       style={[
         s.btn,
-        kind === 'primary' ? { backgroundColor: color ?? colors.ink } : kind === 'danger' ? s.btnDanger : s.btnGhost,
+        kind === 'primary' ? [s.btnPrimary, color ? { shadowColor: color } : null] : kind === 'danger' ? s.btnDanger : s.btnGhost,
         disabled && { opacity: 0.4 },
         style,
       ]}
     >
+      {kind === 'primary' ? <Grad colors={color ? gradOf(color) : BRAND} style={StyleSheet.absoluteFill} /> : null}
       {icon ? <Icon name={icon} size={20} color={fg} /> : null}
       <Text style={[s.btnText, { color: fg }, textStyle]}>{label}</Text>
     </Tap>
@@ -104,10 +109,11 @@ export function Chip({
   color?: string;
 }) {
   const accent = color ?? colors.ink;
+  const fg = textOn(accent);
   return (
     <Tap onPress={onPress} style={[s.chip, on && { backgroundColor: accent, borderColor: accent }]} accessibilityRole="button" accessibilityState={{ selected: !!on }}>
-      {icon ? <Icon name={icon} size={16} color={on ? colors.bg : colors.muted} /> : null}
-      <Text style={[s.chipText, on && { color: colors.bg }]}>{label}</Text>
+      {icon ? <Icon name={icon} size={16} color={on ? fg : colors.muted} /> : null}
+      <Text style={[s.chipText, on && { color: fg }]}>{label}</Text>
     </Tap>
   );
 }
@@ -126,7 +132,7 @@ export function Segmented<T extends string>({
     <View style={s.seg}>
       {options.map((o) => (
         <Tap key={o.id} onPress={() => onChange(o.id)} style={[s.segItem, value === o.id && s.segOn]} accessibilityRole="button" accessibilityState={{ selected: value === o.id }}>
-          <Text style={[s.segText, value === o.id && { color: colors.ink }]}>{o.label}</Text>
+          <Text style={[s.segText, value === o.id && { color: colors.bg }]}>{o.label}</Text>
         </Tap>
       ))}
     </View>
@@ -145,44 +151,33 @@ export function Delta({ value, unit }: { value: number; unit: string }) {
 }
 
 export const s = StyleSheet.create({
-  header: {
-    height: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-  },
-  back: {
-    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2, height: 38, paddingLeft: 8, paddingRight: 14,
-    borderRadius: 19, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair,
-  },
+  header: { height: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
+  back: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHi, borderWidth: 1, borderColor: colors.hair },
   backText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
-  headerTitle: { color: colors.muted, fontSize: 15, flex: 1, textAlign: 'center' },
+  headerTitle: { color: colors.muted, fontSize: 14, fontWeight: '700', flex: 1, textAlign: 'center' },
   sectionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    marginTop: 30,
-    marginBottom: 12,
+    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 20, marginTop: 40, marginBottom: 14,
   },
-  sectionTitle: { color: colors.ink, fontFamily: fonts.displaySemi, fontSize: 22, letterSpacing: 0.2 },
-  sectionHint: { color: colors.muted, fontSize: 13 },
-  card: { backgroundColor: colors.surface, borderRadius: radius.l, borderWidth: 1, borderColor: colors.hair },
-  btn: {
-    height: 54, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18,
-    flexDirection: 'row', gap: 8,
+  sectionLeft: { flexDirection: 'row', alignItems: 'baseline', flexShrink: 1 },
+  sectionMark: { display: 'none' },
+  sectionTitle: { color: colors.ink, fontFamily: fonts.display, fontSize: 20, lineHeight: 26, letterSpacing: 0.2, textTransform: 'uppercase' },
+  sectionHint: { color: colors.faint, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
+  card: {
+    backgroundColor: colors.surface, borderRadius: radius.l, borderWidth: 1, borderColor: colors.hair,
+    // @ts-ignore: лише веб — розмиття під склом
+    backdropFilter: 'blur(24px)',
   },
-  btnGhost: { backgroundColor: colors.surfaceHi },
-  btnDanger: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.line },
-  btnText: { fontSize: 16, fontWeight: '700' },
-  chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 13, borderRadius: 18,
-    borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface,
-  },
+  btn: { height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 26, flexDirection: 'row', gap: 8, overflow: 'hidden' },
+  // легка тінь кольору самої кнопки, щоб не розлазилась на сусідні блоки
+  btnPrimary: { shadowColor: colors.accent, shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  btnGhost: { backgroundColor: colors.surfaceHi, borderWidth: 1, borderColor: colors.hair },
+  btnDanger: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.down },
+  btnText: { fontFamily: fonts.display, fontSize: 15, letterSpacing: 0.6, textTransform: 'uppercase' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair },
   chipText: { color: colors.ink, fontSize: 14, fontWeight: '600' },
-  seg: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.m, padding: 3, borderWidth: 1, borderColor: colors.hair },
-  segItem: { flex: 1, height: 36, borderRadius: radius.m - 3, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.surfaceHi },
+  seg: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 22, padding: 4, borderWidth: 1, borderColor: colors.hair },
+  segItem: { flex: 1, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.accent },
   segText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
-  delta: { fontFamily: fonts.displaySemi, fontSize: 17 },
+  delta: { fontFamily: fonts.displaySemi, fontSize: 15 },
 });

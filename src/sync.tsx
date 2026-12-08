@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { Data, migrate, useStore } from './store';
+import { tr } from './i18n';
 
 /**
  * Синхронізація з приватним репозиторієм GitHub.
@@ -66,12 +67,12 @@ async function gh(cfg: { repo: string; token: string }, method: string, body?: u
 
 function explain(e: unknown): string {
   if (e instanceof GhError) {
-    if (e.status === 401) return 'GitHub не прийняв токен. Створи новий і встав ще раз.';
-    if (e.status === 403) return 'Токен не має права писати в цей репозиторій (потрібен Contents: Read and write).';
-    if (e.status === 404) return 'Репозиторій не знайдено або токен не бачить його. Перевір назву й доступ токена.';
-    return `GitHub відповів помилкою ${e.status}.`;
+    if (e.status === 401) return tr("GitHub не прийняв токен. Створи новий і встав ще раз.");
+    if (e.status === 403) return tr("Токен не має права писати в цей репозиторій (потрібен Contents: Read and write).");
+    if (e.status === 404) return tr("Репозиторій не знайдено або токен не бачить його. Перевір назву й доступ токена.");
+    return tr("GitHub відповів помилкою {0}.", e.status);
   }
-  return 'Немає зв’язку з GitHub. Дані збережені на пристрої, синхронізація повториться пізніше.';
+  return tr("Немає зв’язку з GitHub. Дані збережені на пристрої, синхронізація повториться пізніше.");
 }
 
 /** Злиття даних двох пристроїв: нічого не втрачаємо, при збігу ключа перемагає свіжіша сторона */
@@ -86,6 +87,9 @@ export function mergeData(a: Data, b: Data): Data {
     sessions: union(older.sessions, newer.sessions, (x) => `${x.exerciseId}|${x.date}`),
     workouts: union(older.workouts, newer.workouts, (x) => x.date),
     bodyweight: union(older.bodyweight, newer.bodyweight, (x) => x.date),
+    photosDeleted: [...new Set([...(older.photosDeleted ?? []), ...(newer.photosDeleted ?? [])])],
+    pastDays: union(older.pastDays ?? [], newer.pastDays ?? [], (x) => x.id),
+    photos: union(older.photos ?? [], newer.photos ?? [], (x) => x.id).filter((x) => !(older.photosDeleted ?? []).includes(x.id) && !(newer.photosDeleted ?? []).includes(x.id)),
     notes: { ...older.notes, ...newer.notes },
     updatedAt: Math.max(a.updatedAt ?? 0, b.updatedAt ?? 0) + 1,
   });
@@ -190,7 +194,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
         if (push) {
           const put = await gh(c, 'PUT', {
-            message: `Підхід: ${new Date().toISOString()}`,
+            message: tr("Підхід: {0}", new Date().toISOString()),
             content: enc(JSON.stringify(result)),
             ...(sha ? { sha } : {}),
           });
@@ -242,8 +246,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     async (repo: string, token: string) => {
       const r = repo.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/$/, '');
       const t = token.trim();
-      if (!/^[\w.-]+\/[\w.-]+$/.test(r)) return { ok: false, message: 'Назва репозиторію має вигляд логін/pidkhid-data.' };
-      if (!t) return { ok: false, message: 'Встав токен.' };
+      if (!/^[\w.-]+\/[\w.-]+$/.test(r)) return { ok: false, message: tr("Назва репозиторію має вигляд логін/pidkhid-data.") };
+      if (!t) return { ok: false, message: tr("Встав токен.") };
       try {
         const res = await gh({ repo: r, token: t }, 'GET');
         if (res.status !== 200 && res.status !== 404) throw new GhError(res.status, 'get');
@@ -272,6 +276,6 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
 export function useSync(): Api {
   const s = useContext(Ctx);
-  if (!s) throw new Error('useSync поза SyncProvider');
+  if (!s) throw new Error(tr("useSync поза SyncProvider"));
   return s;
 }

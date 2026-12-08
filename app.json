@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "Підхід",
+    "name": "NextSet",
     "slug": "pidkhid",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#1B2026",
+    "backgroundColor": "#0A0B0D",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.pidkhid.app"
@@ -14,7 +14,7 @@
     "android": {
       "package": "com.pidkhid.app",
       "adaptiveIcon": {
-        "backgroundColor": "#1B2026",
+        "backgroundColor": "#0A0B0D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -23,12 +23,13 @@
     },
     "web": {
       "favicon": "./assets/favicon.png",
-      "name": "Підхід",
-      "themeColor": "#1B2026",
-      "backgroundColor": "#1B2026"
+      "name": "NextSet",
+      "themeColor": "#0A0B0D",
+      "backgroundColor": "#0A0B0D"
     },
     "plugins": [
       "expo-font"
     ]
   }
 }
+

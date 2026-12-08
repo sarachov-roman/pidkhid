@@ -1,18 +1,20 @@
-// Обгортка «Підхід» для Mac: відкриває веб-збірку застосунку у власному вікні.
+// Обгортка «NextSet» для Mac: відкриває веб-збірку застосунку у власному вікні.
 const { app, BrowserWindow, nativeTheme, shell } = require('electron');
 const path = require('path');
 
-app.setName('Підхід');
+app.setName('NextSet');
+// записи лишаються там, де були за старої назви
+app.setPath('userData', path.join(app.getPath('appData'), 'Підхід'));
 
 function createWindow() {
   nativeTheme.themeSource = 'dark';
   const win = new BrowserWindow({
     width: 1240,
     height: 820,
-    minWidth: 420,
+    minWidth: 360,
     minHeight: 560,
-    title: 'Підхід',
-    backgroundColor: '#1B2026',
+    title: 'NextSet',
+    backgroundColor: '#07070B',
     show: false,
     webPreferences: { contextIsolation: true, sandbox: true },
   });
@@ -30,3 +32,4 @@ app.on('window-all-closed', () => app.quit());
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
+

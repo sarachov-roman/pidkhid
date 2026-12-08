@@ -1,19 +1,24 @@
+import { equipOf } from '../data/exerciseInfo';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ExerciseThumb } from '../components/ExerciseArt';
 import { Icon } from '../components/Icon';
-import { Button, Card, Chip, Delta, Header, SectionTitle, Tap } from '../components/ui';
+import { Button, Card, Delta, Header, SectionTitle, Tap } from '../components/ui';
 import { SetsDelta } from '../components/WorkoutParts';
 import { dayTemplates, extras, freeDay, templateById } from '../data/templates';
 import { useRest } from '../rest';
 import { useStore } from '../store';
-import { alpha, colors, fonts, groupById, mix, radius } from '../theme';
+import { useAccount } from '../cloud/account';
+import { CommentThread } from '../cloud/CommentThread';
+import { alpha, colors, fonts, groupById, radius, textOn } from '../theme';
 import {
-  countOf, dayTitle, fmtClock, fmtDuration, fmtInt, fmtNum, fmtSet, fmtSets, formatDay, formatDayLong, formatDayShort, markPRs,
+  countOf, dayTitle, e1rm, fmtClock, fmtDuration, fmtInt, fmtNum, fmtSet, fmtSets, formatDay, formatDayLong, formatDayShort, markPRs,
   parseNum, relativeDay, suggestNext, toDateKey, volume, WorkSet, workSets,
 } from '../utils';
+import { fromW, toV, toW, toWd, tr } from '../i18n';
 
-type Row = { weight: number; reps: number; warm?: boolean; done: boolean };
+type Row = { weight: number; reps: number; warm?: boolean; done: boolean; feel?: 1 | 2 | 3 };
 
 /** Екран тренування: усі вправи дня на одній сторінці, цифри вже підставлені, галочка записує підхід */
 export function WorkoutScreen({
@@ -31,8 +36,9 @@ export function WorkoutScreen({
   onSwap: (exerciseId: string) => void;
   onSummary: () => void;
 }) {
+  const acc = useAccount();
   const {
-    workoutOn, sessionsOn, startWorkout, toggleExtra, setWorkoutNote, deleteWorkout, planFor, finishWorkout, workouts, repeatLast,
+    workoutOn, sessionsOn, startWorkout, toggleExtra, setWorkoutNote, deleteWorkout, planFor, finishWorkout, workouts, repeatLast, settings, moveExercise,
   } = useStore();
   const rest = useRest();
   const insets = useSafeAreaInsets();
@@ -46,6 +52,18 @@ export function WorkoutScreen({
   const [now, setNow] = useState(Date.now());
 
   const live = !!workout?.startedAt && !workout.finishedAt && date === today;
+  // екран не гасне, поки йде тренування (якщо дозволено в налаштуваннях)
+  useEffect(() => {
+    if (!live || settings.keepAwake === false) return;
+    const nav = (globalThis as any).navigator;
+    let lock: any = null;
+    let off = false;
+    const take = () => nav?.wakeLock?.request?.('screen').then((l: any) => { if (off) l.release(); else lock = l; }).catch(() => {});
+    take();
+    const onVis = () => { if ((globalThis as any).document?.visibilityState === 'visible') take(); };
+    (globalThis as any).document?.addEventListener?.('visibilitychange', onVis);
+    return () => { off = true; lock?.release?.().catch?.(() => {}); (globalThis as any).document?.removeEventListener?.('visibilitychange', onVis); };
+  }, [live, settings.keepAwake]);
   useEffect(() => {
     if (!live) return;
     const id = setInterval(() => setNow(Date.now()), 15000);
@@ -65,67 +83,67 @@ export function WorkoutScreen({
       <Header
         onBack={onBack}
         title={formatDayShort(date)}
-        right={done.length > 0 ? <Tap onPress={onSummary} hitSlop={10}><Text style={st.link}>Підсумок</Text></Tap> : null}
+        right={done.length > 0 ? <Tap onPress={onSummary} hitSlop={10}><Text style={st.link}>{tr("Підсумок")}</Text></Tap> : null}
       />
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 150 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 150, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
         <View style={st.head}>
-          <Text style={st.title}>{dayTitle(date)}</Text>
+          <Text style={st.kicker}>{dayTitle(date)}{t.id === 'free' ? '' : ` · ${t.short}`}</Text>
           <Tap
             onPress={() => setChoosingType((v) => !v)}
-            style={[st.typeBtn, { backgroundColor: mix(t.color, colors.surface, 0.16), borderColor: alpha(t.color, 0.4) }]}
             accessibilityRole="button"
-            accessibilityLabel="Змінити тип тренування"
+            accessibilityLabel={tr("Змінити тип тренування")}
           >
-            <View style={[st.typeDot, { backgroundColor: t.color }]} />
-            <Text style={st.typeText} numberOfLines={1}>{t.id === 'free' ? t.name : `${t.short}: ${t.name}`}</Text>
-            <Text style={st.typeChange}>{choosingType ? 'Закрити' : 'Змінити'}</Text>
+            <Text style={[st.title, { color: t.color }]}>{t.name}</Text>
+            <Text style={st.typeChange}>{choosingType ? tr("Закрити список") : tr("Інший день")}</Text>
           </Tap>
           {choosingType && (
-            <Card style={st.typeList}>
-              {[...dayTemplates, freeDay].map((x) => (
+            <View style={st.typeList}>
+              {[...dayTemplates, freeDay].map((x, n) => (
                 <Tap
                   key={x.id}
                   onPress={() => { startWorkout(date, x.id); setChoosingType(false); }}
-                  style={[st.typeOption, x.id === t.id && st.typeOptionActive]}
+                  style={[st.typeOption, n > 0 && st.typeSep, x.id === t.id && st.typeOptionActive]}
                 >
-                  <View style={[st.typeDot, { backgroundColor: x.color }]} />
-                  <Text style={st.typeText}>{x.id === 'free' ? x.name : `${x.short}: ${x.name}`}</Text>
+                  <Text style={[st.typeNum, { color: x.color }]}>{x.id === 'free' ? '+' : n + 1}</Text>
+                  <Text style={st.typeText} numberOfLines={1}>{x.name}</Text>
+                  {x.id === t.id ? <Icon name="check" size={18} color={x.color} stroke={3} /> : null}
                 </Tap>
               ))}
-            </Card>
+            </View>
           )}
 
           <View style={st.stats}>
-            <Stat icon="timer" value={elapsed > 60000 ? fmtDuration(elapsed) : '—'} label={finished ? 'тривалість' : 'час'} />
-            <Stat icon="check" value={`${setsCount}`} label={setsCount === 1 ? 'підхід' : setsCount < 5 && setsCount > 0 ? 'підходи' : 'підходів'} />
-            <Stat icon="layers" value={fmtInt(vol)} label="кг об'єму" />
+            <Stat icon="timer" value={elapsed > 60000 ? fmtDuration(elapsed) : '—'} label={finished ? tr("тривалість") : tr("час")} />
+            <Stat icon="check" value={`${setsCount}`} label={setsCount === 1 ? tr("підхід") : setsCount < 5 && setsCount > 0 ? tr("підходи") : tr("підходів")} />
+            <Stat icon="layers" value={fmtInt(toV(vol))} label={tr("кг об'єму")} />
           </View>
           {prevSameType && (
-            <Text style={st.vs}>Минулого разу, {formatDay(prevSameType.date)}, було {countOf(sessionsOn(prevSameType.date).length, 'вправа', 'вправи', 'вправ')}.</Text>
+            <Text style={st.vs}>{tr("Минулого разу,")}{' '}{formatDay(prevSameType.date)}{tr(", було")}{' '}{countOf(sessionsOn(prevSameType.date).length, 'вправа', 'вправи', 'вправ')}.</Text>
           )}
         </View>
 
         {ids.length === 0 ? (
-          <Card style={st.emptyCard}>
-            <Text style={st.emptyTitle}>Додай першу вправу</Text>
+          <View style={st.emptyCard}>
+            <Text style={st.emptyTitle}>{tr("Додай першу вправу")}</Text>
             <Text style={st.emptyText}>
-              Після вибору вправи одразу побачиш, що робив минулого й позаминулого разу, і підставиш вагу.
+              
+              {tr("Після вибору вправи одразу побачиш, що робив минулого й позаминулого разу, і підставиш вагу.")}
             </Text>
-            <Button kind="primary" icon="plus" label="Додати вправу" color={t.color} onPress={onPick} style={{ marginTop: 14 }} />
+            <Button kind="primary" icon="plus" label={tr("Додати вправу")} color={t.color} onPress={onPick} style={{ marginTop: 14 }} />
             {prevSameType && sessionsOn(prevSameType.date).length > 0 && (
               <Button
                 kind="ghost"
                 icon="copy"
-                label={`Ті самі, що ${formatDay(prevSameType.date)} (${countOf(sessionsOn(prevSameType.date).length, 'вправа', 'вправи', 'вправ')})`}
+                label={tr("Ті самі, що {0} ({1})", formatDay(prevSameType.date), countOf(sessionsOn(prevSameType.date).length, 'вправа', 'вправи', 'вправ'))}
                 onPress={() => repeatLast(date)}
                 style={{ marginTop: 8 }}
               />
             )}
-          </Card>
+          </View>
         ) : (
           <View style={st.cards}>
-            {ids.map((id) => (
+            {ids.map((id, idx) => (
               <ExerciseCard
                 key={`${date}:${id}`}
                 exerciseId={id}
@@ -133,6 +151,8 @@ export function WorkoutScreen({
                 finished={finished}
                 onOpen={() => onOpenExercise(id)}
                 onSwap={() => onSwap(id)}
+                onUp={idx > 0 ? () => moveExercise(date, id, -1) : undefined}
+                onDown={idx < ids.length - 1 ? () => moveExercise(date, id, 1) : undefined}
               />
             ))}
           </View>
@@ -140,11 +160,11 @@ export function WorkoutScreen({
 
         {ids.length > 0 && (
           <View style={{ paddingHorizontal: 16, marginTop: 12 }}>
-            <Button kind="ghost" icon="plus" label="Додати вправу" onPress={onPick} style={{ height: 50 }} />
+            <Button kind="ghost" icon="plus" label={tr("Додати вправу")} onPress={onPick} style={{ height: 50 }} />
           </View>
         )}
 
-        <SectionTitle hint="просто відміть, що робив">Додатково</SectionTitle>
+        <SectionTitle hint={tr("просто відміть, що робив")}>{tr("Додатково")}</SectionTitle>
         <View style={st.extras}>
           {extras.map((x) => {
             const on = workout?.extras?.includes(x.id) ?? false;
@@ -157,8 +177,8 @@ export function WorkoutScreen({
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={x.label}
               >
-                <View style={[st.check, on && st.checkOn]}>{on ? <Icon name="check" size={14} color={colors.up} stroke={3.5} /> : null}</View>
-                <Text style={[st.extraText, on && { color: colors.bg }]}>{x.label}</Text>
+                <Text style={[st.extraText, on && { color: textOn(colors.accent) }]}>{x.label}</Text>
+                {on ? <Icon name="check" size={16} color="#fff" stroke={3.2} /> : null}
               </Tap>
             );
           })}
@@ -166,35 +186,45 @@ export function WorkoutScreen({
 
         {workout && (
           <>
-            <SectionTitle>Нотатка до дня</SectionTitle>
-            <Card style={st.noteCard}>
+            <SectionTitle>{tr("Нотатка до дня")}</SectionTitle>
+            <View style={st.noteCard}>
               <TextInput
                 value={workout.note ?? ''}
                 onChangeText={(x) => setWorkoutNote(date, x)}
-                placeholder="Самопочуття, сон, що змінити наступного разу"
+                placeholder={tr("Самопочуття, сон, що змінити наступного разу")}
                 placeholderTextColor={colors.faint}
                 multiline
                 style={st.noteInput}
-                accessibilityLabel="Нотатка до дня"
+                accessibilityLabel={tr("Нотатка до дня")}
               />
-            </Card>
+            </View>
+          </>
+        )}
+
+        {workout && acc.user && acc.coach && (
+          <>
+            <SectionTitle hint={acc.coach.display_name || tr("тренер")}>{tr("Коментарі тренера")}</SectionTitle>
+            <View style={{ paddingHorizontal: 16 }}>
+              <CommentThread athleteId={acc.user.id} day={date} />
+            </View>
           </>
         )}
 
         <View style={st.deleteBox}>
           {!confirmDelete ? (
             <Tap onPress={() => setConfirmDelete(true)} hitSlop={8}>
-              <Text style={st.deleteLink}>Видалити це тренування</Text>
+              <Text style={st.deleteLink}>{tr("Видалити це тренування")}</Text>
             </Tap>
           ) : (
             <View style={{ gap: 12 }}>
               <Text style={st.confirmText}>
-                Видалити тренування за {formatDay(date)}
-                {done.length ? ` разом з ${countOf(done.length, 'вправою', 'вправами', 'вправами')}` : ''}?
+                
+                {tr("Видалити тренування за")}{' '}{formatDay(date)}
+                {done.length ? tr(" разом з {0}", countOf(done.length, 'вправою', 'вправами', 'вправами')) : ''}?
               </Text>
               <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Button kind="danger" label="Видалити" onPress={() => { deleteWorkout(date); onBack(); }} style={{ flex: 1 }} />
-                <Button kind="ghost" label="Скасувати" onPress={() => setConfirmDelete(false)} style={{ flex: 1 }} />
+                <Button kind="danger" label={tr("Видалити")} onPress={() => { deleteWorkout(date); onBack(); }} style={{ flex: 1 }} />
+                <Button kind="ghost" label={tr("Скасувати")} onPress={() => setConfirmDelete(false)} style={{ flex: 1 }} />
               </View>
             </View>
           )}
@@ -205,7 +235,7 @@ export function WorkoutScreen({
         <View style={[st.dock, { paddingBottom: insets.bottom + 12 }]}>
           {canFinish ? (
             <Button
-              label={`Завершити тренування (${doneIds.size} з ${ids.length})`}
+              label={tr("Завершити тренування · {0} / {1}", doneIds.size, ids.length)}
               icon="check"
               color={t.color}
               onPress={() => {
@@ -215,7 +245,7 @@ export function WorkoutScreen({
               }}
             />
           ) : (
-            <Button label="Підсумок тренування" icon="trophy" color={t.color} onPress={onSummary} />
+            <Button label={tr("Підсумок тренування")} icon="trophy" color={t.color} onPress={onSummary} />
           )}
         </View>
       )}
@@ -225,11 +255,10 @@ export function WorkoutScreen({
 
 function Stat({ icon, value, label }: { icon: 'timer' | 'check' | 'layers'; value: string; label: string }) {
   return (
-    <Card style={st.stat}>
-      <Icon name={icon} size={15} color={colors.muted} />
+    <View style={st.stat} accessibilityLabel={`${value} ${label}`}>
       <Text style={st.statBig} numberOfLines={1}>{value}</Text>
       <Text style={st.statLabel}>{label}</Text>
-    </Card>
+    </View>
   );
 }
 
@@ -240,20 +269,34 @@ function ExerciseCard({
   finished,
   onOpen,
   onSwap,
+  onUp,
+  onDown,
 }: {
   exerciseId: string;
   date: string;
   finished: boolean;
   onOpen: () => void;
   onSwap: () => void;
+  onUp?: () => void;
+  onDown?: () => void;
 }) {
-  const { exerciseById, historyOf, sessionsOn, saveSets, notes, removeExercise, draftOf, setDraft } = useStore();
+  const { exerciseById, historyOf, sessionsOn, saveSets, notes, removeExercise, draftOf, setDraft, settings } = useStore();
   const rest = useRest();
   const ex = exerciseById(exerciseId);
   const today = toDateKey();
   const history = historyOf(exerciseId);
   const prev = history.find((h) => h.date < date);
   const past = history.filter((h) => h.date < date);
+  // найкращий підхід за всю історію: за розрахунковим максимумом, для вправ без ваги — за повторами
+  const record = (() => {
+    let best: { set: WorkSet; date: string; score: number } | null = null;
+    for (const h of past)
+      for (const st0 of workSets(h.sets)) {
+        const score = st0.weight > 0 ? e1rm(st0.weight, st0.reps) : st0.reps / 1000;
+        if (!best || score > best.score) best = { set: st0, date: h.date, score };
+      }
+    return best;
+  })();
   const prevWork = prev ? workSets(prev.sets) : [];
 
   const [rows, setRowsState] = useState<Row[]>(() => {
@@ -261,7 +304,7 @@ function ExerciseCard({
     // чернетка переживає виходи з екрана; вірна, поки кількість відмічених збігається із записаним
     const draft = draftOf(date, exerciseId);
     if (draft && draft.filter((r) => r.done).length === saved.length) return draft;
-    const doneRows: Row[] = saved.map((s) => ({ weight: s.weight, reps: s.reps, warm: s.warm, done: true }));
+    const doneRows: Row[] = saved.map((s) => ({ weight: s.weight, reps: s.reps, warm: s.warm, feel: s.feel, done: true }));
     const savedWork = saved.filter((s) => !s.warm).length;
     // для минулих днів не підсовуємо нових підходів до вже записаного
     if (date < today && saved.length > 0) return doneRows;
@@ -280,21 +323,21 @@ function ExerciseCard({
 
   if (!ex) return null;
   const g = groupById(ex.group);
-  const unit = ex.timed ? 'с' : 'повт';
+  const unit = ex.timed ? tr("с") : tr("повт");
 
   const persist = (rs: Row[]) =>
     saveSets(
       exerciseId,
       date,
-      rs.filter((r) => r.done).map((r): WorkSet => (r.warm ? { weight: r.weight, reps: r.reps, warm: true } : { weight: r.weight, reps: r.reps })),
+      rs.filter((r) => r.done).map((r): WorkSet => (r.warm ? { weight: r.weight, reps: r.reps, warm: true } : r.feel ? { weight: r.weight, reps: r.reps, feel: r.feel } : { weight: r.weight, reps: r.reps })),
     );
 
   const toggle = (i: number) => {
     if (!rows[i].done && rows[i].reps <= 0) return; // порожній підхід не записуємо
-    const next = rows.map((r, j) => (j === i ? { ...r, done: !r.done } : r));
+    const next = rows.map((r, j) => (j === i ? { ...r, done: !r.done, feel: r.done ? undefined : r.feel } : r));
     setRows(next);
     persist(next);
-    if (next[i].done && date === today) rest.start();
+    if (next[i].done && date === today && settings.autoRest !== false) rest.start();
   };
   const edit = (i: number, p: Partial<Row>) => {
     const next = rows.map((r, j) => (j === i ? { ...r, ...p } : r));
@@ -318,7 +361,7 @@ function ExerciseCard({
   };
 
   const planned = rows.filter((r) => !r.done && !r.warm);
-  const sug = prev ? suggestNext(prev.sets, ex.timed) : null;
+  const sug = prev ? suggestNext(prev.sets, ex.timed, equipOf(ex.id) === 'dumbbell') : null;
   const showSug = !!sug && planned.length > 0 && planned.some((r) => r.weight !== sug.weight || r.reps !== sug.reps);
   const applySug = () => {
     if (!sug) return;
@@ -331,48 +374,49 @@ function ExerciseCard({
 
   return (
     <Card style={[st.card, allDone && { borderColor: alpha(colors.up, 0.4) }]}>
-      <Tap onPress={onOpen} style={st.cardHead} accessibilityRole="button" accessibilityLabel={`${ex.name}, подробиці`}>
-        <View style={[st.plate, { backgroundColor: g.color }]} />
-        <View style={{ flex: 1, minWidth: 0 }}>
+      <Tap onPress={onOpen} style={st.cardHead} accessibilityRole="button" accessibilityLabel={tr("{0}, подробиці", ex.name)}>
+        <ExerciseThumb ex={ex} width={84} animated />
+        <View style={{ flex: 1, minWidth: 0, marginLeft: 4 }}>
+          <Text style={[st.exGroup, { color: g.color }]}>{g.name}</Text>
           <Text style={st.exName} numberOfLines={2}>{ex.name}</Text>
           {notes[exerciseId] ? <Text style={st.exNote} numberOfLines={2}>{notes[exerciseId]}</Text> : null}
         </View>
-        {allDone ? <View style={st.doneTag}><Icon name="check" size={14} color={colors.bg} stroke={3.5} /></View> : <Icon name="right" size={18} color={colors.faint} />}
+        {allDone ? <Text style={st.doneTag}>{tr("готово")}</Text> : <Icon name="right" size={18} color={colors.faint} />}
       </Tap>
 
       {past.length > 0 ? (
         <View style={st.hist}>
-          {past.slice(0, 3).map((h, k) => (
-            <View key={h.id} style={st.histRow}>
-              <Text style={[st.histWhen, k === 0 && { color: colors.ink }]}>
-                {k === 0 ? 'Минулого разу' : k === 1 ? 'Позаминулого' : 'Раніше'}
-              </Text>
-              <Text style={st.histDate}>{relativeDay(h.date)}</Text>
-              <Text style={[st.histSets, k === 0 && { color: colors.ink }]} numberOfLines={2}>{fmtSets(h.sets, ex.timed)}</Text>
+          <View style={st.histCol}>
+            <Text style={st.histWhen}>{tr("Минулого разу")}<Text style={st.histDate}>{'  '}{relativeDay(past[0].date)}</Text></Text>
+            <Text style={st.histSets} numberOfLines={2}>{fmtSets(past[0].sets, ex.timed)}</Text>
+          </View>
+          {record ? (
+            <View style={st.histCol}>
+              <Text style={[st.histWhen, { color: colors.gold }]}>{tr("Твій рекорд")}<Text style={st.histDate}>{'  '}{record.date === past[0].date ? tr("минулого разу") : relativeDay(record.date)}</Text></Text>
+              <Text style={st.histSets}>{fmtSet(record.set, ex.timed)}</Text>
             </View>
-          ))}
+          ) : null}
         </View>
       ) : (
-        <Text style={st.first}>Першого разу. Впиши вагу й повтори, далі я підкажу, що брати.</Text>
+        <Text style={st.first}>{tr("Першого разу. Впиши вагу й повтори, далі я підкажу, що брати.")}</Text>
       )}
 
       {showSug && sug && (
-        <Tap onPress={applySug} style={[st.goal, { borderColor: alpha(g.color, 0.5), backgroundColor: alpha(g.color, 0.1) }]} accessibilityRole="button">
-          <Icon name="zap" size={16} color={g.color} fill={alpha(g.color, 0.3)} />
+        <Tap onPress={applySug} style={st.goal} accessibilityRole="button">
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={st.goalText}>Ціль: {fmtSet({ weight: sug.weight, reps: sug.reps }, ex.timed)}</Text>
+            <Text style={st.goalText}>{tr("Ціль")}{' '}<Text style={{ color: g.color }}>{fmtSet({ weight: sug.weight, reps: sug.reps }, ex.timed)}</Text></Text>
             <Text style={st.goalWhy}>{sug.reason}</Text>
           </View>
-          <Text style={st.goalBtn}>Взяти</Text>
+          <Text style={[st.goalBtn, { color: g.color }]}>{tr("Підставити")}</Text>
         </Tap>
       )}
 
       <View style={st.colHead}>
         <Text style={[st.colText, { width: 24 }]}>#</Text>
-        <Text style={[st.colText, { width: 80, textAlign: 'center' }]}>{ex.bodyweight ? '+КГ' : 'КГ'}</Text>
+        <Text style={[st.colText, { width: 80, textAlign: 'center' }]}>{ex.bodyweight ? tr("+кг") : tr("кг")}</Text>
         <View style={{ width: 16 }} />
-        <Text style={[st.colText, { width: 64, textAlign: 'center' }]}>{ex.timed ? 'СЕК' : 'ПОВТ'}</Text>
-        <Text style={[st.colText, { flex: 1, textAlign: 'right', paddingRight: 8 }]}>БУЛО</Text>
+        <Text style={[st.colText, { width: 64, textAlign: 'center' }]}>{ex.timed ? tr("сек") : tr("повт")}</Text>
+        <Text style={[st.colText, { flex: 1, textAlign: 'right', paddingRight: 8 }]}>{tr("було")}</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -381,24 +425,23 @@ function ExerciseCard({
         const p = r.warm ? undefined : prevWork[workIdx];
         const pr = prs[i];
         return (
-          <View key={i} style={[st.row, r.done && { backgroundColor: alpha(colors.up, 0.1) }]}>
-            <Text style={[st.idx, r.warm && { color: colors.gold }]}>{r.warm ? 'Р' : workIdx + 1}</Text>
-            <NumInput value={r.weight} decimal width={80} placeholder={ex.bodyweight ? 'тіло' : '0'} onChange={(v) => edit(i, { weight: v })} />
+          <React.Fragment key={i}>
+          <View style={[st.row, r.done && { backgroundColor: alpha(colors.up, 0.1) }]}>
+            <Text style={[st.idx, r.warm && { color: colors.gold }]}>{r.warm ? tr("Р") : workIdx + 1}</Text>
+            <NumInput value={toW(r.weight)} decimal width={80} placeholder={ex.bodyweight ? tr("тіло") : '0'} onChange={(v) => edit(i, { weight: fromW(v) })} />
             <Text style={st.x}>×</Text>
             <NumInput value={r.reps} width={64} onChange={(v) => edit(i, { reps: Math.max(0, Math.round(v)) })} />
             <View style={st.ghost}>
-              {r.done && p ? (
+              {r.done && p && (r.weight > p.weight || (r.weight === p.weight && r.reps > p.reps)) ? (
                 <View style={{ alignItems: 'flex-end' }}>
-                  {r.weight !== p.weight ? <Delta value={r.weight - p.weight} unit="кг" /> : <Delta value={r.reps - p.reps} unit={unit} />}
+                  {r.weight > p.weight ? <Delta value={toWd(r.weight - p.weight)} unit={tr("кг")} /> : <Delta value={r.reps - p.reps} unit={unit} />}
                 </View>
               ) : p ? (
-                <Text style={st.ghostText}>{fmtSet(p, ex.timed)}</Text>
+                // без червоного: просто нагадуємо, що було минулого разу
+                <Text style={st.ghostText}>{r.done && r.weight === p.weight && r.reps === p.reps ? tr("як минулого") : tr("було {0}", fmtSet(p, ex.timed))}</Text>
               ) : null}
               {pr && (
-                <View style={st.prTag}>
-                  <Icon name="star" size={11} color={colors.bg} fill={colors.bg} />
-                  <Text style={st.prTagText}>рекорд</Text>
-                </View>
+                <Text style={st.prTag}>{tr("рекорд")}</Text>
               )}
             </View>
             <Tap
@@ -406,30 +449,51 @@ function ExerciseCard({
               style={[st.checkBtn, r.done && { backgroundColor: colors.up, borderColor: colors.up }]}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: r.done }}
-              accessibilityLabel={`Підхід ${r.warm ? 'розминки' : workIdx + 1}: ${r.done ? 'зроблено' : 'відмітити'}`}
+              accessibilityLabel={tr("Підхід {0}: {1}", r.warm ? tr("розминки") : workIdx + 1, r.done ? tr("зроблено") : tr("відмітити"))}
             >
               <Icon name="check" size={22} color={r.done ? colors.bg : colors.faint} stroke={3} />
             </Tap>
           </View>
+          {r.done && !r.warm && !ex.timed ? (
+            <View style={st.feelRow}>
+              <Text style={st.feelQ}>{tr("Як далося?")}</Text>
+              {([1, 2, 3] as const).map((f) => {
+                const on = r.feel === f;
+                const c = f === 1 ? colors.up : f === 2 ? colors.ink : colors.down;
+                return (
+                  <Tap key={f} onPress={() => edit(i, { feel: on ? undefined : f })} hitSlop={4} style={[st.feel, on && { backgroundColor: alpha(c, 0.18), borderColor: alpha(c, 0.6) }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+                    <Text style={[st.feelText, on && { color: c }]}>{f === 1 ? tr("легко") : f === 2 ? tr("норм") : tr("на межі")}</Text>
+                  </Tap>
+                );
+              })}
+            </View>
+          ) : null}
+          </React.Fragment>
         );
       })}
 
       {confirmRemove ? (
         <View style={st.confirmRow}>
-          <Text style={st.confirmText}>{doneCount ? `Прибрати вправу й ${countOf(doneCount, 'підхід', 'підходи', 'підходів')}?` : 'Прибрати вправу з дня?'}</Text>
-          <Tap onPress={() => removeExercise(date, exerciseId)} style={st.confirmBtn}><Text style={{ color: colors.down, fontWeight: '700' }}>Прибрати</Text></Tap>
-          <Tap onPress={() => setConfirmRemove(false)} style={st.confirmBtn}><Text style={{ color: colors.ink }}>Ні</Text></Tap>
+          <Text style={st.confirmText}>{doneCount ? tr("Прибрати вправу й {0}?", countOf(doneCount, 'підхід', 'підходи', 'підходів')) : tr("Прибрати вправу з дня?")}</Text>
+          <Tap onPress={() => removeExercise(date, exerciseId)} style={st.confirmBtn}><Text style={{ color: colors.down, fontWeight: '700' }}>{tr("Прибрати")}</Text></Tap>
+          <Tap onPress={() => setConfirmRemove(false)} style={st.confirmBtn}><Text style={{ color: colors.ink }}>{tr("Ні")}</Text></Tap>
         </View>
       ) : (
         <View style={st.foot}>
-          <Chip label="Підхід" icon="plus" onPress={addRow} />
-          {!ex.timed && <Chip label="Розминка" onPress={addWarm} />}
-          {rows.length > 0 && <Chip label="Мінус" icon="minus" onPress={removeLast} />}
+          <Tap onPress={addRow} hitSlop={6} style={st.footBtn} accessibilityRole="button"><Text style={[st.footText, { color: colors.ink }]}>{tr("+ підхід")}</Text></Tap>
+          {!ex.timed && <Tap onPress={addWarm} hitSlop={6} style={st.footBtn} accessibilityRole="button"><Text style={st.footText}>{tr("розминка")}</Text></Tap>}
+          {rows.length > 0 && <Tap onPress={removeLast} hitSlop={6} style={st.footBtn} accessibilityRole="button"><Text style={st.footText}>{tr("− підхід")}</Text></Tap>}
           <View style={{ flex: 1 }} />
-          {doneCount === 0 && !finished && (
-            <Tap onPress={onSwap} hitSlop={8} style={st.iconBtn} accessibilityLabel="Замінити вправу"><Icon name="repeat" size={18} color={colors.muted} /></Tap>
+          {(onUp || onDown) && (
+            <>
+              <Tap onPress={onUp} disabled={!onUp} hitSlop={6} style={[st.iconBtn, !onUp && { opacity: 0.25 }]} accessibilityLabel={tr("Пересунути вище")}><Icon name="up" size={18} color={colors.muted} /></Tap>
+              <Tap onPress={onDown} disabled={!onDown} hitSlop={6} style={[st.iconBtn, !onDown && { opacity: 0.25 }]} accessibilityLabel={tr("Пересунути нижче")}><Icon name="down" size={18} color={colors.muted} /></Tap>
+            </>
           )}
-          <Tap onPress={() => (doneCount || rows.length ? setConfirmRemove(true) : removeExercise(date, exerciseId))} hitSlop={8} style={st.iconBtn} accessibilityLabel="Прибрати вправу">
+          {doneCount === 0 && !finished && (
+            <Tap onPress={onSwap} hitSlop={8} style={st.iconBtn} accessibilityLabel={tr("Замінити вправу")}><Icon name="repeat" size={18} color={colors.muted} /></Tap>
+          )}
+          <Tap onPress={() => (doneCount || rows.length ? setConfirmRemove(true) : removeExercise(date, exerciseId))} hitSlop={8} style={st.iconBtn} accessibilityLabel={tr("Прибрати вправу")}>
             <Icon name="trash" size={18} color={colors.muted} />
           </Tap>
         </View>
@@ -468,77 +532,85 @@ function NumInput({
 
 const st = StyleSheet.create({
   link: { color: colors.ink, fontSize: 15, fontWeight: '700' },
-  head: { paddingHorizontal: 20, paddingTop: 2 },
-  title: { color: colors.ink, fontFamily: fonts.display, fontSize: 46, lineHeight: 52 },
+  head: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 6, overflow: 'hidden' },
+  title: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 34, letterSpacing: 0.3, lineHeight: 38, marginTop: 6 },
   typeBtn: {
     flexDirection: 'row', alignItems: 'center', marginTop: 10, paddingHorizontal: 14, height: 50,
     borderRadius: radius.m, gap: 10, borderWidth: 1,
   },
   typeDot: { width: 12, height: 12, borderRadius: 6 },
-  typeText: { color: colors.ink, fontSize: 16, fontWeight: '600', flex: 1 },
-  typeChange: { color: colors.muted, fontSize: 14 },
-  typeList: { marginTop: 6, overflow: 'hidden' },
-  typeOption: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, height: 48 },
+  typeText: { color: colors.ink, fontSize: 16, fontWeight: '700', flex: 1 },
+  typeChange: { color: colors.muted, fontSize: 14, fontWeight: '700', marginTop: 8, textDecorationLine: 'underline' },
+  typeList: { marginTop: 14, borderRadius: 20, backgroundColor: colors.surface, overflow: 'hidden' },
+  typeOption: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, height: 56 },
   typeOptionActive: { backgroundColor: colors.surfaceHi },
-  stats: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  stat: { flex: 1, minWidth: 0, paddingVertical: 11, paddingHorizontal: 12, gap: 2 },
-  statBig: { color: colors.ink, fontFamily: fonts.display, fontSize: 24, lineHeight: 28 },
-  statLabel: { color: colors.muted, fontSize: 12 },
+  stats: { flexDirection: 'row', gap: 28, marginTop: 22 },
+  stat: { minWidth: 0 },
+  statBig: { color: colors.ink, fontFamily: fonts.display, fontSize: 26, lineHeight: 30, letterSpacing: -0.8 },
+  statLabel: { color: colors.muted, fontSize: 13, marginTop: 2 },
   vs: { color: colors.muted, fontSize: 13, marginTop: 10 },
-  emptyCard: { marginHorizontal: 16, marginTop: 18, padding: 18 },
-  emptyTitle: { color: colors.ink, fontFamily: fonts.display, fontSize: 28, lineHeight: 32 },
+  emptyCard: { marginHorizontal: 20, marginTop: 26 },
+  emptyTitle: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 22, letterSpacing: 0.3, lineHeight: 26 },
   emptyText: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 6 },
-  hist: { marginTop: 10, gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.m, backgroundColor: colors.surfaceHi },
-  histRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
-  histWhen: { color: colors.muted, fontSize: 13, fontWeight: '700', width: 112 },
-  histDate: { color: colors.faint, fontSize: 12, width: 84 },
-  histSets: { color: colors.muted, fontFamily: fonts.displayMedium, fontSize: 16, flex: 1, minWidth: 140 },
+  hist: { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
+  histCol: { gap: 2, flexShrink: 1, minWidth: 120 },
+  histRow: { gap: 1 },
+  histWhen: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  histDate: { color: colors.faint, fontSize: 12, fontWeight: '500' },
+  histSets: { color: colors.ink, fontFamily: fonts.displayMedium, fontSize: 15 },
   first: { color: colors.muted, fontSize: 13, marginTop: 10 },
   empty: { color: colors.muted, fontSize: 15, lineHeight: 22, paddingHorizontal: 20, marginTop: 20 },
 
   cards: { gap: 12, paddingHorizontal: 16, marginTop: 18 },
-  card: { paddingVertical: 12, paddingHorizontal: 12 },
+  card: { paddingVertical: 16, paddingHorizontal: 14, borderRadius: 22 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2, paddingRight: 2 },
   plate: { width: 5, alignSelf: 'stretch', borderRadius: 3, minHeight: 26 },
-  exName: { color: colors.ink, fontFamily: fonts.displaySemi, fontSize: 21, lineHeight: 25 },
+  exName: { color: colors.ink, fontFamily: fonts.display, fontSize: 18, lineHeight: 22, letterSpacing: -0.4, marginTop: 2 },
   exNote: { color: colors.muted, fontSize: 12, marginTop: 2, fontStyle: 'italic' },
-  doneTag: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.up, alignItems: 'center', justifyContent: 'center' },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, padding: 10, borderRadius: radius.m, borderWidth: 1 },
+  doneTag: { color: colors.up, fontSize: 13, fontWeight: '800' },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
   goalText: { color: colors.ink, fontSize: 15, fontWeight: '700' },
   goalWhy: { color: colors.muted, fontSize: 12, marginTop: 1 },
   goalBtn: { color: colors.ink, fontSize: 14, fontWeight: '800' },
   colHead: { flexDirection: 'row', alignItems: 'center', marginTop: 12, paddingHorizontal: 4 },
-  colText: { color: colors.faint, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },
+  colText: { color: colors.faint, fontSize: 12, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 54, borderRadius: radius.m, paddingHorizontal: 4, marginTop: 4 },
-  idx: { width: 24, color: colors.muted, fontFamily: fonts.displaySemi, fontSize: 17 },
+  idx: { width: 24, color: colors.muted, fontFamily: fonts.displaySemi, fontSize: 13 },
   input: {
     height: 42, borderRadius: 10, backgroundColor: colors.surfaceHi, color: colors.ink, textAlign: 'center',
-    fontFamily: fonts.display, fontSize: 23, padding: 0,
+    fontFamily: fonts.display, fontSize: 17, padding: 0,
   },
   x: { width: 16, textAlign: 'center', color: colors.faint, fontSize: 16 },
   ghost: { flex: 1, minWidth: 0, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 8, gap: 3 },
-  ghostText: { color: colors.muted, fontFamily: fonts.displayMedium, fontSize: 15 },
-  prTag: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: colors.gold, borderRadius: 7, paddingHorizontal: 6, height: 18 },
+  ghostText: { color: colors.muted, fontFamily: fonts.displayMedium, fontSize: 13 },
+  prTag: { color: colors.gold, fontSize: 11, fontWeight: '800' },
   prTagText: { color: colors.bg, fontSize: 10, fontWeight: '800' },
+  feelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 34, paddingTop: 4, paddingBottom: 2 },
+  feelQ: { color: colors.faint, fontSize: 12, marginRight: 2 },
+  feel: { height: 26, paddingHorizontal: 10, borderRadius: 13, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  feelText: { color: colors.muted, fontSize: 12, fontWeight: '700' },
   checkBtn: {
     width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center',
   },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' },
-  iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  exGroup: { fontSize: 12, fontWeight: '800' },
+  kicker: { color: colors.muted, fontSize: 14, fontWeight: '700' },
+  typeSep: { borderTopWidth: 1, borderTopColor: colors.line },
+  typeNum: { fontFamily: fonts.display, fontSize: 22, width: 22, textAlign: 'center' },
+  footBtn: { height: 36, justifyContent: 'center', paddingHorizontal: 4 },
+  footText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 10 },
+  iconBtn: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
   confirmRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' },
   confirmText: { color: colors.ink, fontSize: 14, flex: 1, minWidth: 160 },
   confirmBtn: { paddingHorizontal: 10, paddingVertical: 8 },
 
-  extras: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16 },
-  extra: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 16, borderRadius: radius.m,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, minWidth: 150, flexGrow: 1,
-  },
-  extraOn: { backgroundColor: colors.up, borderColor: colors.up },
+  extras: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
+  extra: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, height: 50, paddingHorizontal: 16, borderRadius: 16, backgroundColor: colors.surface, flexBasis: '46%', flexGrow: 1 },
+  extraOn: { backgroundColor: colors.accent },
   check: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
   checkOn: { borderColor: colors.bg, backgroundColor: colors.bg },
   extraText: { color: colors.ink, fontSize: 16, fontWeight: '600' },
-  noteCard: { marginHorizontal: 16, padding: 14 },
+  noteCard: { marginHorizontal: 16, padding: 16, borderRadius: 18, backgroundColor: colors.surface },
   noteInput: { color: colors.ink, fontSize: 15, lineHeight: 21, minHeight: 44, padding: 0, textAlignVertical: 'top' },
   deleteBox: { marginTop: 32, paddingHorizontal: 20 },
   deleteLink: { color: colors.down, fontSize: 14 },
@@ -548,3 +620,4 @@ const st = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line,
   },
 });
+

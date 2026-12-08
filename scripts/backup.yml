@@ -1,0 +1,63 @@
+# Щотижнева резервна копія бази Forma.
+# Кладіть цей файл у репозиторій pidkhid-data як .github/workflows/backup.yml
+# і додайте секрет SUPABASE_SERVICE_KEY (Settings → Secrets and variables → Actions).
+# Копія зберігається як закритий архів запуску на 56 днів (8 тижнів), потім GitHub видаляє її сам.
+name: Forma backup
+
+on:
+  schedule:
+    - cron: '41 3 * * 0'   # щонеділі о 03:41 UTC
+  workflow_dispatch: {}
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Export tables
+        env:
+          SUPABASE_URL: https://xarwbxnbdtdmibtolvja.supabase.co
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request
+          url = os.environ['SUPABASE_URL'].rstrip('/')
+          key = os.environ.get('SUPABASE_SERVICE_KEY', '')
+          if not key:
+              sys.exit('Нема секрету SUPABASE_SERVICE_KEY')
+          os.makedirs('backup', exist_ok=True)
+          total = 0
+          for table in ['profiles', 'athlete_data', 'clients', 'coach_links', 'programs', 'comments', 'photos']:
+              rows, start, step = [], 0, 500
+              while True:
+                  req = urllib.request.Request(f'{url}/rest/v1/{table}?select=*', headers={
+                      'apikey': key, 'Authorization': f'Bearer {key}',
+                      'Range-Unit': 'items', 'Range': f'{start}-{start + step - 1}',
+                  })
+                  try:
+                      with urllib.request.urlopen(req, timeout=60) as r:
+                          part = json.load(r)
+                  except urllib.error.HTTPError as e:
+                      if e.code == 416:
+                          break
+                      if e.code == 404:
+                          print(f'{table}: нема таблиці, пропускаю')
+                          break
+                      raise
+                  rows += part
+                  if len(part) < step:
+                      break
+                  start += step
+              json.dump(rows, open(f'backup/{table}.json', 'w'), ensure_ascii=False)
+              print(f'{table}: {len(rows)}')
+              total += len(rows)
+          if total == 0:
+              sys.exit('Порожня копія: щось не так з доступом')
+          PY
+      - name: Save
+        uses: actions/upload-artifact@v4
+        with:
+          name: forma-backup-${{ github.run_number }}
+          path: backup/
+          retention-days: 56
+          compression-level: 9

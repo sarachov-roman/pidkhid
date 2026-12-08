@@ -3,15 +3,20 @@ import { StyleSheet, Text, View } from 'react-native';
 import { dayTemplates, DayTemplate, extraLabel, freeDay, templateById } from '../data/templates';
 import { useStore, Workout } from '../store';
 import { colors, fonts, radius } from '../theme';
-import { bestReps, countOf, formatDayShort, relativeDay, toDateKey, topWeight, WorkSet } from '../utils';
+import { countOf, topStats, formatDayShort, relativeDay, toDateKey, topWeight, WorkSet } from '../utils';
 import { Icon } from './Icon';
+import { dayMark, Mark } from './Mark';
 import { Delta, Tap } from './ui';
+import { toWd, tr } from '../i18n';
 
 /** Різниця з минулим разом: спершу робоча вага, якщо однакова, то найкращий підхід */
 export function SetsDelta({ sets, prev, timed }: { sets: WorkSet[]; prev?: WorkSet[]; timed?: boolean }) {
-  if (!prev) return <Text style={{ color: colors.muted, fontSize: 13 }}>вперше</Text>;
-  const dw = topWeight(sets) - topWeight(prev);
-  return dw !== 0 ? <Delta value={dw} unit="кг" /> : <Delta value={bestReps(sets) - bestReps(prev)} unit={timed ? 'с' : 'повт'} />;
+  if (!prev) return <Text style={{ color: colors.muted, fontSize: 13 }}>{tr("вперше")}</Text>;
+  const a = topStats(sets);
+  const b = topStats(prev);
+  if (a.top !== b.top) return <Delta value={toWd(a.top - b.top)} unit={tr("кг")} />;
+  const dr = a.best !== b.best ? a.best - b.best : a.reps - b.reps;
+  return <Delta value={dr} unit={timed ? tr("с") : tr("повт")} />;
 }
 
 /** Кількість вправ і підходів по датах */
@@ -44,7 +49,7 @@ export function workoutSummary(w: Workout, stats?: { exercises: number; sets: nu
       w.extras?.length ? w.extras.map(extraLabel).join(', ').toLowerCase() : '',
     ]
       .filter(Boolean)
-      .join(' + ') || 'Ще порожньо'
+      .join(' + ') || tr("Ще порожньо")
   );
 }
 
@@ -64,7 +69,7 @@ export function WorkoutCard({
   const t = templateById(workout.typeId);
   return (
     <Tap onPress={onPress} style={[st.wCard, active && st.wCardActive]} accessibilityRole="button">
-      <View style={[st.bar, { backgroundColor: t.color }]} />
+      <View style={st.mark}><Mark color={t.color} label={dayMark(t)} icon="check" /></View>
       <View style={{ flex: 1, minWidth: 0 }}>
         {showDate && <Text style={st.wDate}>{formatDayShort(workout.date)}</Text>}
         <Text style={st.wName} numberOfLines={1}>
@@ -92,21 +97,21 @@ export function TypePicker({ date, onPicked }: { date: string; onPicked: () => v
         const last = workouts.find((w) => w.typeId === t.id && w.date < date);
         return (
           <Tap key={t.id} onPress={() => start(t)} style={st.typeCard} accessibilityRole="button" accessibilityLabel={`${t.short}: ${t.name}`}>
-            <View style={[st.bar, { backgroundColor: t.color }]} />
+            <View style={st.mark}><Mark color={t.color} label={dayMark(t)} size={44} /></View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={st.typeHead}>
                 <Text style={[st.typeShort, { color: t.color }]}>{t.short}</Text>
-                {t.id === suggested && <Text style={st.nextTag}>за планом</Text>}
+                {t.id === suggested && <Text style={[st.typeShort, { color: colors.muted }]}>{tr("· наступний")}</Text>}
               </View>
               <Text style={st.typeName}>{t.name}</Text>
-              <Text style={st.meta}>{last ? `Востаннє ${relativeDay(last.date, today)}` : 'Ще не було'}</Text>
+              <Text style={st.meta}>{last ? tr("Востаннє {0}", relativeDay(last.date, today)) : tr("Ще не було")}</Text>
             </View>
             <Icon name="plus" size={24} color={colors.ink} />
           </Tap>
         );
       })}
       <Tap onPress={() => start(freeDay)} style={st.freeCard} accessibilityRole="button">
-        <Text style={st.freeText}>Інше тренування, без плану</Text>
+        <Text style={st.freeText}>{tr("Інше тренування, без плану")}</Text>
       </Tap>
     </View>
   );
@@ -118,14 +123,11 @@ const st = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.l, borderWidth: 1, borderColor: colors.hair,
     paddingVertical: 16, paddingRight: 16, minHeight: 92,
   },
-  bar: { width: 6, alignSelf: 'stretch', borderRadius: 3, marginLeft: 12, marginRight: 14 },
+  bar: { width: 0 },
+  mark: { marginLeft: 14, marginRight: 14 },
   typeHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  typeShort: { fontFamily: fonts.displaySemi, fontSize: 16 },
-  nextTag: {
-    color: colors.bg, backgroundColor: colors.ink, fontSize: 11, fontWeight: '700',
-    paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden',
-  },
-  typeName: { color: colors.ink, fontFamily: fonts.display, fontSize: 24, lineHeight: 28, marginTop: 2 },
+  typeShort: { fontFamily: fonts.displaySemi, fontSize: 13 },
+  typeName: { color: colors.ink, fontFamily: fonts.display, fontSize: 17, lineHeight: 20, marginTop: 2 },
   meta: { color: colors.muted, fontSize: 13, marginTop: 4 },
   plus: { color: colors.ink, fontSize: 30, fontWeight: '300', marginLeft: 8 },
   freeCard: {

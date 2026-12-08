@@ -3,6 +3,7 @@
 // Порядок у блоці: спершу найтиповіші.
 
 export type Block = { title: string; ids: string[] };
+import { tr } from '../i18n';
 export type DayTemplate = {
   id: string;
   /** Коротко, для мітки: «День 1» */
@@ -13,37 +14,38 @@ export type DayTemplate = {
   blocks: Block[];
 };
 
-const TRICEPS: Block = {
-  title: 'Трицепс',
+export const TRICEPS: Block = {
+  title: tr("Трицепс"),
   ids: ['rope-pushdown', 'pushdown', 'overhead-ext', 'skull', 'db-overhead', 'triceps-machine', 'dips-machine', 'close-grip', 'kickback', 'bench-dips'],
 };
-const BICEPS: Block = {
-  title: 'Біцепс',
+export const BICEPS: Block = {
+  title: tr("Біцепс"),
   ids: ['bb-curl', 'ez-curl', 'db-curl', 'hammer', 'preacher', 'incline-curl', 'machine-curl', 'cable-curl', 'concentration'],
 };
-const MID_DELT: Block = {
-  title: 'Середня дельта',
+export const MID_DELT: Block = {
+  title: tr("Середня дельта"),
   ids: ['lateral', 'cable-lateral', 'machine-lateral', 'upright-row'],
 };
 
 /** Додаткове, що відмічається просто галочкою, без вправ і підходів */
 export const extras = [
-  { id: 'abs', label: 'Прес' },
-  { id: 'neck', label: 'Шия' },
-  { id: 'forearms', label: 'Передпліччя' },
-  { id: 'lowerback', label: 'Поперек' },
+  { id: 'abs', label: tr("Прес") },
+  { id: 'neck', label: tr("Шия") },
+  { id: 'forearms', label: tr("Передпліччя") },
+  { id: 'lowerback', label: tr("Поперек") },
 ];
 export const extraLabel = (id: string) => extras.find((e) => e.id === id)?.label ?? id;
 
-export const dayTemplates: DayTemplate[] = [
+/** Стандартна програма Романа */
+export const defaultTemplates: DayTemplate[] = [
   {
     id: 'd1',
-    short: 'День 1',
-    name: 'Верх грудей + ширина спини',
-    color: '#F2C230',
+    short: tr("День 1"),
+    name: tr("Верх грудей + ширина спини"),
+    color: '#D4FF2A',
     blocks: [
-      { title: 'Верх грудей', ids: ['incline', 'incline-db', 'smith-incline', 'incline-machine', 'incline-flyes', 'crossover-low', 'pec-deck'] },
-      { title: 'Ширина спини', ids: ['lat-pulldown', 'pullup', 'lat-narrow', 'lat-reverse', 'lat-single', 'hammer-pulldown', 'machine-pullover', 'assisted-pullup', 'chinup', 'straight-pulldown', 'db-row'] },
+      { title: tr("Верх грудей"), ids: ['incline', 'incline-db', 'smith-incline', 'incline-machine', 'incline-flyes', 'crossover-low', 'pec-deck'] },
+      { title: tr("Ширина спини"), ids: ['lat-pulldown', 'pullup', 'lat-narrow', 'lat-reverse', 'lat-single', 'hammer-pulldown', 'machine-pullover', 'assisted-pullup', 'chinup', 'straight-pulldown', 'db-row'] },
       TRICEPS,
       BICEPS,
       MID_DELT,
@@ -51,28 +53,28 @@ export const dayTemplates: DayTemplate[] = [
   },
   {
     id: 'd2',
-    short: 'День 2',
-    name: 'Ноги + плечі',
-    color: '#E5483B',
+    short: tr("День 2"),
+    name: tr("Ноги + плечі"),
+    color: '#FFFFFF',
     blocks: [
       {
-        title: 'Ноги',
+        title: tr("Ноги"),
         ids: ['squat', 'leg-press', 'hack-squat', 'smith-squat', 'rdl', 'leg-ext', 'leg-curl', 'leg-curl-seated', 'leg-curl-lying', 'bulgarian', 'lunges', 'smith-lunges', 'front-squat', 'goblet-squat', 'leg-press-narrow', 'step-up', 'sumo-deadlift', 'adductor', 'abductor', 'hip-thrust', 'glute-machine', 'cable-kickback'],
       },
-      { title: 'Ікри', ids: ['calf-raise', 'calf-seated', 'calf-leg-press'] },
-      { title: 'Передня дельта', ids: ['ohp', 'db-press', 'shoulder-press', 'smith-ohp', 'arnold', 'front-raise'] },
+      { title: tr("Ікри"), ids: ['calf-raise', 'calf-seated', 'calf-leg-press'] },
+      { title: tr("Передня дельта"), ids: ['ohp', 'db-press', 'shoulder-press', 'smith-ohp', 'arnold', 'front-raise'] },
       MID_DELT,
-      { title: 'Задня дельта', ids: ['reverse-pec', 'rear-delt', 'face-pull', 'cable-rear'] },
+      { title: tr("Задня дельта"), ids: ['reverse-pec', 'rear-delt', 'face-pull', 'cable-rear'] },
     ],
   },
   {
     id: 'd3',
-    short: 'День 3',
-    name: 'Низ грудей + глибина спини',
-    color: '#3D7FE0',
+    short: tr("День 3"),
+    name: tr("Низ грудей + глибина спини"),
+    color: '#3DD9FF',
     blocks: [
-      { title: 'Низ грудей', ids: ['bench', 'decline', 'dips', 'chest-press', 'hammer-chest', 'smith-bench', 'db-bench', 'crossover', 'pec-deck', 'flyes', 'db-pullover', 'pushups'] },
-      { title: 'Глибина спини і трапеція', ids: ['bb-row', 't-bar-row', 'cable-row', 'hammer-row', 'machine-row', 'chest-row', 'cable-row-wide', 'db-row', 'deadlift', 'bb-shrug', 'db-shrug'] },
+      { title: tr("Низ грудей"), ids: ['bench', 'decline', 'dips', 'chest-press', 'hammer-chest', 'smith-bench', 'db-bench', 'crossover', 'pec-deck', 'flyes', 'db-pullover', 'pushups'] },
+      { title: tr("Глибина спини і трапеція"), ids: ['bb-row', 't-bar-row', 'cable-row', 'hammer-row', 'machine-row', 'chest-row', 'cable-row-wide', 'db-row', 'deadlift', 'bb-shrug', 'db-shrug'] },
       TRICEPS,
       BICEPS,
       MID_DELT,
@@ -80,16 +82,82 @@ export const dayTemplates: DayTemplate[] = [
   },
 ];
 
+/**
+ * Поточна програма: стандартна або та, що склав тренер.
+ * Масив змінюється на місці, тож усі екрани, що його читають, бачать актуальну.
+ */
+export const dayTemplates: DayTemplate[] = [...defaultTemplates];
+
+export function applyProgram(p?: DayTemplate[] | null) {
+  const next = (p && p.length ? p : defaultTemplates).map((t) =>
+    legacy[t.color.toUpperCase()] ? { ...t, color: legacy[t.color.toUpperCase()] } : t,
+  );
+  if (next.length === dayTemplates.length && next.every((t, i) => JSON.stringify(t) === JSON.stringify(dayTemplates[i]))) return;
+  dayTemplates.splice(0, dayTemplates.length, ...next);
+}
+
+/** Чи схоже це на програму (захист від битих даних із сервера) */
+export function isProgram(x: unknown): x is DayTemplate[] {
+  return (
+    Array.isArray(x) &&
+    x.length > 0 &&
+    x.length <= 7 &&
+    x.every(
+      (t) =>
+        t && typeof t.id === 'string' && typeof t.name === 'string' && typeof t.short === 'string' && typeof t.color === 'string' &&
+        Array.isArray(t.blocks) && t.blocks.every((b: any) => b && typeof b.title === 'string' && Array.isArray(b.ids)),
+    )
+  );
+}
+
+/** Кольори для днів у редакторі програми */
+export const programColors = ['#D4FF2A', '#FFFFFF', '#3DD9FF', '#FF4D3D', '#B4A2FF', '#8E8E93', '#FFB020'];
+
+/** Старі кольори з минулих версій → нові */
+const legacy: Record<string, string> = {
+  '#FF9F0A': '#D4FF2A', '#FF375F': '#FFFFFF', '#0A84FF': '#3DD9FF', '#30D158': '#FF4D3D', '#BF5AF2': '#B4A2FF', '#64D2FF': '#8E8E93', '#FFD60A': '#FFB020',
+  '#EDB519': '#D4FF2A', '#D7332B': '#FFFFFF', '#2160C4': '#3DD9FF', '#33D17A': '#FF4D3D', '#B08CFF': '#B4A2FF', '#FF8A3D': '#D4FF2A', '#2EC4D6': '#8E8E93', '#2F8F50': '#FF4D3D',
+  '#D4A84B': '#D4FF2A', '#C9784A': '#FFFFFF', '#7FAF8E': '#3DD9FF', '#EDE6D6': '#FF4D3D', '#5E9C9A': '#8E8E93', '#B9A27A': '#B4A2FF', '#8C9A8E': '#8E8E93',
+};
+
 /** Для днів, що не схожі на жоден із трьох */
 export const freeDay: DayTemplate = {
   id: 'free',
-  short: 'Інше',
-  name: 'Вільне тренування',
-  color: '#8E99A6',
+  short: tr("Інше"),
+  name: tr("Вільне тренування"),
+  color: '#8E8E93',
   blocks: [],
 };
 
-export const templateById = (id: string): DayTemplate => dayTemplates.find((t) => t.id === id) ?? freeDay;
+/** Дні всіх готових програм: щоб старі тренування з іншої програми показувались правильно */
+let catalogDays: DayTemplate[] = [];
+export function registerCatalogDays(days: DayTemplate[]) {
+  catalogDays = days;
+}
+
+/** Дні колишніх власних програм: щоб старі тренування й далі показували свою назву і колір */
+let pastDays: DayTemplate[] = [];
+export function registerPastDays(days: DayTemplate[] | undefined) {
+  pastDays = days ?? [];
+}
+
+const palCache = new Map<DayTemplate, DayTemplate>();
+/** Старі кольори з будь-якого джерела показуємо в новій палітрі */
+const pal = (t: DayTemplate): DayTemplate => {
+  const c = legacy[t.color.toUpperCase()];
+  if (!c) return t;
+  let x = palCache.get(t);
+  if (!x) { x = { ...t, color: c }; palCache.set(t, x); }
+  return x;
+};
+export const templateById = (id: string): DayTemplate =>
+  pal(
+    dayTemplates.find((t) => t.id === id) ??
+    pastDays.find((t) => t.id === id) ??
+    catalogDays.find((t) => t.id === id) ??
+    defaultTemplates.find((t) => t.id === id) ??
+    freeDay,
+  );
 
 /** Вгадує тип дня за вправами: який шаблон містить найбільше з них (без спільних блоків) */
 export function guessTemplate(exerciseIds: string[]): string {
@@ -104,4 +172,13 @@ export function guessTemplate(exerciseIds: string[]): string {
     }
   }
   return best;
+}
+
+
+/** Що тренується в день: назви перших блоків одним рядком */
+export function focusOf(t: DayTemplate): string {
+  const titles = t.blocks.map((b) => b.title.trim()).filter(Boolean).slice(0, 3);
+  if (!titles.length) return tr("Вправи на свій вибір");
+  const txt = titles.map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x)).join(', ');
+  return t.blocks.length > 3 ? tr("{0} і ще {1}", txt, t.blocks.length - 3) : txt;
 }

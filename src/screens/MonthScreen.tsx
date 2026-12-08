@@ -1,0 +1,100 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Header, Tap } from '../components/ui';
+import { Icon } from '../components/Icon';
+import { Grad, BRAND } from '../components/Glow';
+import { useStore } from '../store';
+import { colors, fonts } from '../theme';
+import { toDateKey } from '../utils';
+import { drawMonthCard, monthName, monthStats, saveCanvas, shareCanvas, ymOf } from '../monthCard';
+import { tr } from '../i18n';
+
+/** Підсумок місяця картинкою для сторіс */
+export function MonthScreen({ onBack, who }: { onBack: () => void; who?: string }) {
+  const { sessions, workouts, exerciseById } = useStore();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const months = useMemo(() => {
+    const set = new Set(sessions.map((s) => ymOf(s.date)));
+    set.add(ymOf(toDateKey()));
+    return [...set].sort();
+  }, [sessions]);
+  const [i, setI] = useState(months.length - 1);
+  const ym = months[Math.min(i, months.length - 1)];
+  const st = useMemo(() => monthStats(ym, workouts, sessions, exerciseById), [ym, workouts, sessions, exerciseById]);
+  const [img, setImg] = useState<string | null>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setImg(null);
+    void drawMonthCard(st, who).then((c) => {
+      if (!alive) return;
+      canvas.current = c;
+      setImg(c.toDataURL('image/png'));
+    });
+    return () => { alive = false; };
+  }, [st, who]);
+
+  const name = `nextset-${ym}.png`;
+  const share = async () => {
+    if (!canvas.current) return;
+    const r = await shareCanvas(canvas.current, name);
+    setMsg(r === 'saved' ? tr("Картинку збережено в «Завантаження».") : r === 'failed' ? tr("Не вийшло створити картинку.") : null);
+  };
+  const save = () => {
+    if (!canvas.current) return;
+    saveCanvas(canvas.current, name);
+    setMsg(tr("Картинку збережено в «Завантаження»."));
+  };
+
+  const w = Math.min(width - 48, 380);
+  const label = `${monthName(st.year, st.month)} ${st.year}`;
+
+  return (
+    <View style={{ flex: 1, paddingTop: insets.top }}>
+      <Header onBack={onBack} title={tr("Підсумок місяця")} />
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40, paddingHorizontal: 20, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
+        <View style={s.switch}>
+          <Tap onPress={() => setI(Math.max(0, i - 1))} disabled={i <= 0} style={[s.arrow, i <= 0 && { opacity: 0.3 }]} accessibilityLabel={tr("Попередній місяць")}>
+            <Icon name="left" size={20} color={colors.ink} />
+          </Tap>
+          <Text style={s.month}>{label}</Text>
+          <Tap onPress={() => setI(Math.min(months.length - 1, i + 1))} disabled={i >= months.length - 1} style={[s.arrow, i >= months.length - 1 && { opacity: 0.3 }]} accessibilityLabel={tr("Наступний місяць")}>
+            <Icon name="right" size={20} color={colors.ink} />
+          </Tap>
+        </View>
+
+        <View style={[s.preview, { width: w, height: (w * 16) / 9 }]}>
+          {img ? <Image source={{ uri: img }} style={{ width: w, height: (w * 16) / 9 }} accessibilityLabel={tr("Підсумок місяця {0}", label)} /> : <ActivityIndicator color={colors.muted} />}
+        </View>
+        {st.workouts === 0 ? <Text style={s.note}>{tr("У цьому місяці ще нема тренувань, тому картинка майже порожня.")}</Text> : null}
+
+        <Tap onPress={share} style={s.primary} accessibilityRole="button">
+          <Grad colors={BRAND} angle="right" style={StyleSheet.absoluteFill} />
+          <Text style={s.primaryText}>{tr("Поділитись у сторіс")}</Text>
+        </Tap>
+        <Tap onPress={save} style={s.ghost} accessibilityRole="button">
+          <Text style={s.ghostText}>{tr("Зберегти картинку")}</Text>
+        </Tap>
+        {msg ? <Text style={s.msg}>{msg}</Text> : null}
+        <Text style={s.note}>{tr("Розмір під сторіс Instagram: 1080 × 1920. На телефоні відкриється меню «Поділитись», звідти одразу в Instagram.")}</Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  switch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, marginBottom: 16 },
+  arrow: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  month: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 24, letterSpacing: 0.3 },
+  preview: { alignSelf: 'center', borderRadius: 24, overflow: 'hidden', backgroundColor: '#07070B', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
+  primary: { height: 54, borderRadius: 27, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+  primaryText: { color: '#000', fontSize: 16, fontWeight: '800' },
+  ghost: { height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', marginTop: 10, backgroundColor: colors.surface },
+  ghostText: { color: colors.ink, fontSize: 15, fontWeight: '700' },
+  msg: { color: colors.up, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 12 },
+  note: { color: colors.faint, fontSize: 13, lineHeight: 19, marginTop: 14, textAlign: 'center' },
+});

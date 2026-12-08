@@ -5,6 +5,7 @@ import { Tap } from './components/ui';
 import { useStore } from './store';
 import { colors, fonts } from './theme';
 import { fmtClock } from './utils';
+import { setStepKg, tr } from './i18n';
 
 type Timer = { endsAt: number; total: number } | null;
 type Rest = {
@@ -54,6 +55,7 @@ function alertEnd() {
 
 export function RestProvider({ children }: { children: React.ReactNode }) {
   const { settings } = useStore();
+  setStepKg(settings.stepKg ?? 2.5);
   const [timer, setTimer] = useState<Timer>(null);
   const [now, setNow] = useState(Date.now());
   const [done, setDone] = useState(false);
@@ -86,7 +88,7 @@ export function RestProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (timer && !done && now >= timer.endsAt) {
       setDone(true);
-      alertEnd();
+      if (settings.restSound !== false) alertEnd();
     }
   }, [now, timer, done]);
 
@@ -118,15 +120,15 @@ export function RestBar({ bottomInset = 0 }: { bottomInset?: number }) {
         <View style={[st.fill, { width: `${pct * 100}%`, backgroundColor: done ? colors.up : colors.surfaceHi }]} />
         <View style={st.inner}>
           <Icon name="timer" size={22} color={tone} />
-          <Text style={[st.time, { color: done ? colors.ink : colors.ink }]}>{done ? 'Час працювати' : fmtClock(left)}</Text>
+          <Text style={[st.time, { color: done ? colors.ink : colors.ink }]}>{done ? tr("Час працювати") : fmtClock(left)}</Text>
           <View style={{ flex: 1 }} />
           {!done && (
             <>
-              <Tap onPress={() => add(-15)} style={st.btn} accessibilityLabel="Мінус 15 секунд"><Text style={st.btnText}>−15</Text></Tap>
-              <Tap onPress={() => add(15)} style={st.btn} accessibilityLabel="Плюс 15 секунд"><Text style={st.btnText}>+15</Text></Tap>
+              <Tap onPress={() => add(-15)} style={st.btn} accessibilityLabel={tr("Мінус 15 секунд")}><Text style={st.btnText}>−15</Text></Tap>
+              <Tap onPress={() => add(15)} style={st.btn} accessibilityLabel={tr("Плюс 15 секунд")}><Text style={st.btnText}>+15</Text></Tap>
             </>
           )}
-          <Tap onPress={stop} style={st.close} hitSlop={8} accessibilityLabel="Закрити таймер">
+          <Tap onPress={stop} style={st.close} hitSlop={8} accessibilityLabel={tr("Закрити таймер")}>
             <Icon name={done ? 'check' : 'x'} size={18} color={done ? colors.bg : colors.muted} />
           </Tap>
         </View>
@@ -140,8 +142,9 @@ const st = StyleSheet.create({
   bar: { height: 52, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair, overflow: 'hidden', justifyContent: 'center' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   inner: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 8 },
-  time: { fontFamily: fonts.display, fontSize: 26, letterSpacing: 0.5 },
+  time: { fontFamily: fonts.display, fontSize: 19, letterSpacing: 0.5 },
   btn: { height: 34, paddingHorizontal: 11, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   btnText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   close: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });
+

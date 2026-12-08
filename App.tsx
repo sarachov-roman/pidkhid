@@ -3,25 +3,41 @@ import { FiraSansCondensed_500Medium } from '@expo-google-fonts/fira-sans-conden
 import { FiraSansCondensed_600SemiBold } from '@expo-google-fonts/fira-sans-condensed/600SemiBold';
 import { FiraSansCondensed_700Bold } from '@expo-google-fonts/fira-sans-condensed/700Bold';
 import { useFonts } from 'expo-font';
+import { loadDisplayFont } from './src/displayFont';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Image, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarScreen } from './src/screens/CalendarScreen';
+import { CoachScreen } from './src/screens/CoachScreen';
+import { ClientModeCtx } from './src/clientMode';
+import { Avatar } from './src/components/Avatar';
+import type { Client } from './src/cloud/account';
 import { MainScreen } from './src/screens/MainScreen';
 import { ExerciseScreen, ProgressScreen } from './src/screens/ProgressScreen';
 import { ProgramScreen } from './src/screens/ProgramScreen';
 import { Icon, IconName } from './src/components/Icon';
 import { Tap } from './src/components/ui';
 import { RestBar, RestProvider } from './src/rest';
-import { SettingsScreen } from './src/screens/SettingsScreen';
+import { DataScreen, SettingsScreen } from './src/screens/SettingsScreen';
+import { MonthScreen } from './src/screens/MonthScreen';
+import { PhotosScreen } from './src/screens/PhotosScreen';
+import { ReminderLoop } from './src/reminder';
 import { WorkoutScreen } from './src/screens/WorkoutScreen';
 import { SummaryScreen } from './src/screens/SummaryScreen';
 import { LogScreen } from './src/screens/LogScreen';
 import { PickerScreen } from './src/screens/PickerScreen';
-import { StoreProvider, useStore } from './src/store';
+import { Data, StoreProvider, useStore } from './src/store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { consumeAuthRedirect, loadSession, onAuthChange } from './src/cloud/api';
 import { SyncProvider } from './src/sync';
+import { AccountProvider, useAccount } from './src/cloud/account';
+import { AccountScreen, AuthOverlay } from './src/screens/AccountScreen';
+import { AthleteScreen } from './src/screens/AthletesScreen';
+import { toDateKey } from './src/utils';
+import { BackGlow } from './src/components/Glow';
 import { alpha, colors, fonts } from './src/theme';
+import { tr } from './src/i18n';
 
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.body.style.backgroundColor = colors.bg;
@@ -40,8 +56,14 @@ type Route =
   | { name: 'main' }
   | { name: 'calendar' }
   | { name: 'progress' }
-  | { name: 'program' }
+  | { name: 'program'; create?: boolean }
   | { name: 'settings' }
+  | { name: 'athletes' }
+  | { name: 'account' }
+  | { name: 'data' }
+  | { name: 'month' }
+  | { name: 'photos' }
+  | { name: 'athlete'; athleteId: string }
   | { name: 'exercise'; exerciseId: string }
   | { name: 'day'; date: string }
   | { name: 'pick'; date: string; swap?: string }
@@ -60,12 +82,26 @@ type Nav = {
 /** Від цієї ширини (комп'ютер, планшет) показуємо бокове меню */
 const WIDE = 900;
 
-function Navigator() {
+/** Для перевірки екранів: EXPO_PUBLIC_START=calendar|progress|program|athletes|settings|day */
+function startRoute(): Route {
+  const st = process.env.EXPO_PUBLIC_START;
+  if (st === 'day') return { name: 'day', date: toDateKey() } as Route;
+  if (st === 'calendar' || st === 'progress' || st === 'program' || st === 'athletes' || st === 'settings') return { name: st } as Route;
+  return { name: 'main' };
+}
+
+type ClientNav = { id: string; name: string; avatar: string | null; onExit: () => void };
+
+function Navigator({ client }: { client?: ClientNav } = {}) {
   const { ready, addToPlan, swapExercise } = useStore();
+  const { profile } = useAccount();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const wide = width >= WIDE;
-  const [stack, setStack] = useState<Route[]>([{ name: 'main' }]);
+  const secs = client
+    ? sections.filter(([id]) => id === 'calendar' || id === 'progress' || id === 'program')
+    : sections.filter(([id]) => id !== 'athletes' || !!profile?.is_coach);
+  const [stack, setStack] = useState<Route[]>(() => [client ? { name: 'calendar' } : startRoute()]);
   const route = stack[stack.length - 1];
 
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
@@ -108,39 +144,61 @@ function Navigator() {
   if (!ready) return null;
   const nav: Nav = { push, back, replace, canBack: stack.length > 1, wide };
   const go = (r: Route) => setStack([r]);
-  const screen = <Fade key={JSON.stringify(route)}>{renderRoute(route, nav, go, { addToPlan, swapExercise })}</Fade>;
+  const screen = <Fade key={JSON.stringify(route)}>{renderRoute(route, nav, go, { addToPlan, swapExercise }, client?.name)}</Fade>;
   const section = stack[0].name;
 
   if (!wide) {
     return (
       <View style={{ flex: 1 }}>
+        {client ? (
+          <View style={[styles.clientBar, { paddingTop: insets.top + 8 }]}>
+            <Tap onPress={client.onExit} style={styles.exit} accessibilityRole="button"><Icon name="left" size={16} color={colors.ink} /><Text style={styles.exitText}>{tr("Учні")}</Text></Tap>
+            <Avatar name={client.name} uri={client.avatar} seed={client.id} size={28} />
+            <Text style={styles.clientName} numberOfLines={1}>{client.name}</Text>
+          </View>
+        ) : null}
         <View style={{ flex: 1 }}>{screen}</View>
         <RestBar bottomInset={stack.length > 1 ? insets.bottom : 0} />
-        {stack.length === 1 && <TabBar section={section} onGo={(id) => go({ name: id })} />}
+        {stack.length === 1 && <TabBar items={secs} section={section} onGo={(id) => go({ name: id })} />}
       </View>
     );
   }
 
   return (
     <View style={styles.wide}>
-      <View style={styles.side}>
-        <View style={styles.sideBrand}>
-          <Image source={require('./assets/icon.png')} style={styles.sideIcon} />
-          <Text style={styles.sideTitle}>Підхід</Text>
-        </View>
-        {sections.map(([id, label, icon]) => {
-          const on = section === id;
-          return (
-            <Tap key={id} onPress={() => go({ name: id })} style={[styles.sideItem, on && styles.sideItemOn]} accessibilityRole="button">
-              <Icon name={icon} size={20} color={on ? colors.ink : colors.muted} />
-              <Text style={[styles.sideLabel, on && { color: colors.ink }]}>{label}</Text>
+      <View style={styles.topbar}>
+        {client ? (
+          <View style={[styles.topBrand, { width: 260 }]}>
+            <Tap onPress={client.onExit} style={styles.exit} accessibilityRole="button" accessibilityLabel={tr("Назад до учнів")}>
+              <Icon name="left" size={16} color={colors.ink} />
+              <Text style={styles.exitText}>{tr("Учні")}</Text>
             </Tap>
-          );
-        })}
-        <Text style={styles.sideHint}>Esc повертає на крок назад{'\n'}N додає вправу в день</Text>
+            <Avatar name={client.name} uri={client.avatar} seed={client.id} size={34} />
+            <Text style={styles.clientName} numberOfLines={1}>{client.name}</Text>
+          </View>
+        ) : (
+          <View style={styles.topBrand}>
+            <Image source={require('./assets/logo-mark.png')} style={styles.sideIcon} />
+            <Image source={require('./assets/wordmark.png')} style={styles.wordmark} accessibilityLabel="NextSet" />
+          </View>
+        )}
+        <View style={styles.topNav}>
+          <View style={styles.navPill}>
+            {secs.map(([id, label, icon]) => {
+              const on = section === id;
+              return (
+                <Tap key={id} onPress={() => go({ name: id })} style={[styles.topItem, on && styles.topItemOn]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+                  <Icon name={icon} size={16} color={on ? '#0B0B10' : colors.muted} />
+                  <Text style={[styles.sideLabel, on && { color: '#0B0B10' }]}>{label}</Text>
+                </Tap>
+              );
+            })}
+          </View>
+        </View>
+        <View style={{ width: client ? 260 : 170 }} />
       </View>
       <View style={styles.main}>
-        <View style={styles.mainInner}>
+        <View style={[styles.mainInner, (section === 'main' || section === 'program' || section === 'progress' || section === 'calendar' || section === 'athletes') && stack.length === 1 && { maxWidth: 1200 }]}>
           <View style={{ flex: 1 }}>{screen}</View>
           <RestBar />
         </View>
@@ -149,32 +207,36 @@ function Navigator() {
   );
 }
 
-const sections: readonly (readonly ['main' | 'calendar' | 'progress' | 'program' | 'settings', string, IconName])[] = [
-  ['main', 'Головна', 'home'],
-  ['calendar', 'Календар тренувань', 'calendar'],
-  ['progress', 'Прогрес і рекорди', 'chart'],
-  ['program', 'Мої дні', 'list'],
-  ['settings', 'Налаштування', 'sliders'],
+type SectionId = 'main' | 'calendar' | 'progress' | 'program' | 'athletes' | 'settings';
+const sections: readonly (readonly [SectionId, string, IconName])[] = [
+  ['main', tr("Головна"), 'home'],
+  ['calendar', tr("Календар"), 'calendar'],
+  ['progress', tr("Прогрес"), 'chart'],
+  ['program', tr("Мої дні"), 'list'],
+  ['athletes', tr("Тренер"), 'users'],
+  ['settings', tr("Налаштування"), 'sliders'],
 ];
 
-const tabLabels: Record<string, string> = { main: 'Головна', calendar: 'Календар', progress: 'Прогрес', program: 'Дні', settings: 'Ще' };
+const tabLabels: Record<string, string> = { main: tr("Головна"), calendar: tr("Календар"), progress: tr("Прогрес"), program: tr("Дні"), athletes: tr("Тренер"), settings: tr("Ще") };
 
 /** Нижнє меню на телефоні: видно лише на головних екранах */
-function TabBar({ section, onGo }: { section: string; onGo: (id: (typeof sections)[number][0]) => void }) {
+function TabBar({ items, section, onGo }: { items: typeof sections; section: string; onGo: (id: SectionId) => void }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.tabs, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      {sections.map(([id, , icon]) => {
+    <View style={[styles.tabsWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+    <View style={styles.tabs}>
+      {items.map(([id, , icon]) => {
         const on = section === id;
         return (
           <Tap key={id} onPress={() => onGo(id)} style={styles.tab} accessibilityRole="button" accessibilityLabel={tabLabels[id]} accessibilityState={{ selected: on }}>
-            <View style={[styles.tabPill, on && { backgroundColor: alpha(colors.ink, 0.1) }]}>
-              <Icon name={icon} size={22} color={on ? colors.ink : colors.faint} />
+            <View style={[styles.tabPill, on && { backgroundColor: colors.accent }]}>
+              <Icon name={icon} size={20} color={on ? '#0B0B10' : colors.muted} />
             </View>
-            <Text style={[styles.tabLabel, on && { color: colors.ink }]}>{tabLabels[id]}</Text>
+            <Text style={[styles.tabLabel, on && { color: colors.ink }]} numberOfLines={1}>{tabLabels[id]}</Text>
           </Tap>
         );
       })}
+    </View>
     </View>
   );
 }
@@ -197,6 +259,7 @@ function renderRoute(
   nav: Nav,
   go: (r: Route) => void,
   plan: { addToPlan: (date: string, id: string) => void; swapExercise: (date: string, oldId: string, newId: string) => void },
+  clientName?: string,
 ) {
   const { push, back, replace, canBack } = nav;
   const openDay = (date: string) => push({ name: 'day', date });
@@ -208,16 +271,29 @@ function renderRoute(
           onSummary={(date) => push({ name: 'summary', date })}
           onSection={(s) => go({ name: s })}
           onOpenExercise={(id) => push({ name: 'exercise', exerciseId: id })}
+          onCreateProgram={() => go({ name: 'program', create: true })}
         />
       );
     case 'calendar':
       return <CalendarScreen onBack={canBack ? back : undefined} onOpenDay={openDay} />;
     case 'progress':
-      return <ProgressScreen onBack={canBack ? back : undefined} onOpenExercise={(id) => push({ name: 'exercise', exerciseId: id })} />;
+      return <ProgressScreen onBack={canBack ? back : undefined} onOpenExercise={(id) => push({ name: 'exercise', exerciseId: id })} onMonth={() => push({ name: 'month' })} onPhotos={() => push({ name: 'photos' })} />;
+    case 'month':
+      return <MonthScreen onBack={back} who={clientName} />;
+    case 'photos':
+      return <PhotosScreen onBack={back} />;
     case 'program':
-      return <ProgramScreen onBack={canBack ? back : undefined} />;
+      return <ProgramScreen key={r.create ? 'create' : 'program'} startCreate={!!r.create} onBack={canBack ? back : undefined} onOpenDay={openDay} onOpenExercise={(id) => push({ name: 'exercise', exerciseId: id })} />;
     case 'settings':
-      return <SettingsScreen onBack={canBack ? back : undefined} />;
+      return <SettingsScreen onBack={canBack ? back : undefined} onAccount={() => push({ name: 'account' })} onData={() => push({ name: 'data' })} />;
+    case 'data':
+      return <DataScreen onBack={back} />;
+    case 'account':
+      return <AccountScreen onBack={canBack ? back : undefined} onAthletes={() => go({ name: 'athletes' })} />;
+    case 'athletes':
+      return <CoachScreen onAccount={() => push({ name: 'account' })} />;
+    case 'athlete':
+      return <AthleteScreen key={r.athleteId} athleteId={r.athleteId} onBack={back} />;
     case 'exercise':
       return <ExerciseScreen key={r.exerciseId} exerciseId={r.exerciseId} onBack={back} onOpenDay={openDay} />;
     case 'day':
@@ -238,6 +314,7 @@ function renderRoute(
       return (
         <PickerScreen
           date={r.date}
+          swapFor={r.swap}
           onBack={back}
           onOpen={(id) => {
             if (r.swap) plan.swapExercise(r.date, r.swap, id);
@@ -251,21 +328,127 @@ function renderRoute(
   }
 }
 
+/** Тренер веде учня без акаунта: окремі записи учня, ті самі екрани */
+function ClientWorkspace({ client, onExit }: { client: Client; onExit: () => void }) {
+  const acc = useAccount();
+  const { program } = useStore();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef<Data | null>(null);
+  const first = useRef(true);
+  const accRef = useRef(acc);
+  accRef.current = acc;
+  const flush = () => {
+    if (!pending.current) return;
+    const d = pending.current;
+    pending.current = null;
+    void accRef.current.updateClient(client.id, { data: d });
+  };
+  const onChange = (d: Data) => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    pending.current = d;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 1200);
+  };
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+      flush();
+    },
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]}>
+      <BackGlow />
+      <StoreProvider storageKey={`pidkhid:client:${client.id}`} initialData={client.data} onChange={onChange} parentProgram={program}>
+        <Navigator client={{ id: client.id, name: client.name, avatar: client.avatar, onExit: () => { flush(); onExit(); } }} />
+      </StoreProvider>
+    </View>
+  );
+}
+
+function Root() {
+  const [client, setClient] = useState<Client | null>(null);
+  const ctx = useMemo(() => ({ open: (c: Client) => setClient(c) }), []);
+  return (
+    <ClientModeCtx.Provider value={ctx}>
+      <Navigator />
+      <ReminderLoop />
+      <AuthOverlay />
+      {client ? <ClientWorkspace key={client.id} client={client} onExit={() => setClient(null)} /> : null}
+    </ClientModeCtx.Provider>
+  );
+}
+
+const GUEST_KEY = 'pidkhid:data:v1';
+
+/**
+ * Записи окремо для кожного акаунта на цьому пристрої: після виходу інша людина не побачить чужого,
+ * а записи без акаунта переходять у перший акаунт, у який увійшли.
+ */
+function AccountStore({ children }: { children: React.ReactNode }) {
+  const [key, setKey] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    let alive = true;
+    let seq = 0;
+    const apply = async (uid: string | null) => {
+      const my = ++seq;
+      const k = uid ? `pidkhid:data:u:${uid}` : GUEST_KEY;
+      if (uid) {
+        try {
+          const has = await AsyncStorage.getItem(k);
+          if (!has) {
+            const guest = await AsyncStorage.getItem(GUEST_KEY);
+            if (guest) {
+              await AsyncStorage.setItem(k, guest);
+              await AsyncStorage.removeItem(GUEST_KEY);
+            }
+          }
+        } catch {
+          // сховище недоступне: просто відкриваємо ключ акаунта
+        }
+      }
+      if (alive && my === seq) setKey(k);
+    };
+    consumeAuthRedirect()
+      .catch(() => null)
+      .then(() => loadSession())
+      .then((s) => apply(s?.user.id ?? null))
+      .catch(() => apply(null));
+    const off = onAuthChange((s) => void apply(s?.user.id ?? null));
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
+  if (!key) return null;
+  return <StoreProvider key={key} storageKey={key}>{children}</StoreProvider>;
+}
+
 export default function App() {
   const [fontsLoaded] = useFonts({ FiraSansCondensed_500Medium, FiraSansCondensed_600SemiBold, FiraSansCondensed_700Bold });
+  const [displayReady, setDisplayReady] = React.useState(typeof document === 'undefined');
+  React.useEffect(() => {
+    loadDisplayFont().finally(() => setDisplayReady(true));
+  }, []);
 
   return (
     <SafeAreaProvider>
-      <StoreProvider>
+      <AccountStore>
         <SyncProvider>
+        <AccountProvider>
         <RestProvider>
           <View style={styles.root}>
+            <BackGlow />
             <StatusBar style="light" />
-            {fontsLoaded ? <Navigator /> : null}
+            {fontsLoaded && displayReady ? <Root /> : null}
           </View>
         </RestProvider>
+        </AccountProvider>
         </SyncProvider>
-      </StoreProvider>
+      </AccountStore>
     </SafeAreaProvider>
   );
 }
@@ -276,22 +459,45 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     width: '100%',
   },
-  wide: { flex: 1, flexDirection: 'row' },
-  side: { width: 250, paddingTop: 22, paddingHorizontal: 12, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.line, gap: 4 },
-  sideBrand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, marginBottom: 18 },
-  sideIcon: { width: 36, height: 36, borderRadius: 9 },
-  sideTitle: { color: colors.ink, fontFamily: fonts.display, fontSize: 24 },
-  sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 46, paddingHorizontal: 12, borderRadius: 12 },
-  tabs: { flexDirection: 'row', paddingTop: 6, backgroundColor: colors.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  wide: { flex: 1 },
+  topbar: { height: 84, flexDirection: 'row', alignItems: 'center', gap: 24, paddingHorizontal: 28 },
+  navPill: {
+    flexDirection: 'row', gap: 2, padding: 5, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1, borderColor: colors.hair,
+  },
+  topBrand: { flexDirection: 'row', alignItems: 'center', gap: 11, width: 170 },
+  topNav: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  topItem: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingHorizontal: 16, borderRadius: 20 },
+  topItemOn: { backgroundColor: colors.accent },
+  topHint: { color: colors.faint, fontSize: 12, fontWeight: '600', width: 160, textAlign: 'right' },
+  side: { width: 256, paddingTop: 26, paddingHorizontal: 14, backgroundColor: 'rgba(7,7,11,0.55)', borderRightWidth: 1, borderRightColor: colors.hair, gap: 4 },
+  sideBrand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, marginBottom: 26 },
+  exit: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.surfaceHi },
+  exitText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  clientName: { color: colors.ink, fontFamily: fonts.display, fontSize: 17, letterSpacing: -0.4, flexShrink: 1 },
+  clientBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 8 },
+  sideIcon: { width: 36, height: 36, borderRadius: 10 },
+  wordmark: { height: 23, width: 101, resizeMode: 'contain' },
+  sideTitle: { color: colors.ink, fontFamily: fonts.display, fontSize: 24, letterSpacing: -1, lineHeight: 28 },
+  sideSub: { color: colors.faint, fontSize: 12, fontWeight: '600', letterSpacing: 0.4 },
+  sideItem: { flexDirection: 'row', alignItems: 'center', gap: 13, height: 48, paddingHorizontal: 14, borderRadius: 14, overflow: 'hidden' },
+  sideBar: { position: 'absolute', left: 0, top: 12, bottom: 12, width: 3, borderRadius: 2, backgroundColor: colors.accent },
+  tabsWrap: { paddingHorizontal: 12, paddingTop: 6 },
+  tabs: {
+    flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 4, borderRadius: 30,
+    backgroundColor: 'rgba(28,28,34,0.94)', borderWidth: 1, borderColor: colors.hair,
+    shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 24, shadowOffset: { width: 0, height: 8 },
+  },
   tab: { flex: 1, alignItems: 'center', gap: 2 },
-  tabPill: { width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  tabLabel: { color: colors.faint, fontSize: 11, fontWeight: '600' },
-  sideItemOn: { backgroundColor: colors.surfaceHi },
-  sideLabel: { color: colors.muted, fontSize: 15, fontWeight: '600' },
+  tabPill: { width: 46, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  tabLabel: { color: colors.faint, fontSize: 10, fontWeight: '700', marginTop: 2 },
+  sideItemOn: { backgroundColor: colors.surface },
+  sideLabel: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   sideHint: { color: colors.faint, fontSize: 12, lineHeight: 18, paddingHorizontal: 12, marginTop: 'auto', marginBottom: 18 },
   main: { flex: 1, minWidth: 0, alignItems: 'center' },
-  mainInner: { flex: 1, width: '100%', maxWidth: 820 },
+  mainInner: { flex: 1, width: '100%', maxWidth: 860, paddingTop: 8 },
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: 48 },
-  emptyTitle: { color: colors.ink, fontFamily: fonts.display, fontSize: 44 },
+  emptyTitle: { color: colors.ink, fontFamily: fonts.display, fontSize: 32, letterSpacing: -0.8 },
   emptyText: { color: colors.muted, fontSize: 16, lineHeight: 24, marginTop: 10, maxWidth: 460 },
 });
+
