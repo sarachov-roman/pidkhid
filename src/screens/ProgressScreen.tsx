@@ -10,6 +10,8 @@ import { Heatmap } from '../components/Insights';
 import { ProgressChart } from '../components/ProgressChart';
 import { AchievementsCard, BalanceCard, DeloadCard, GoalsCard, YearCard } from '../components/ProgressPlus';
 import { VolumeCard } from '../components/VolumeCard';
+import { IndexHero, Verdicts } from '../components/ProgressHero';
+import { buildVerdicts, strengthIndex } from '../progressIndex';
 import { cardioMinutes } from '../components/Cardio';
 import { Button, Card, Delta, Header, SectionTitle, Segmented, Tap } from '../components/ui';
 import { ExerciseArt, ExerciseHowTo, ExerciseMuscles, ExerciseThumb } from '../components/ExerciseArt';
@@ -24,6 +26,15 @@ import {
 } from '../utils';
 import { fmtW, fromW, isLb, locale, num, toT, toV, toW, toWd, tr, tUnit } from '../i18n';
 
+type TabId = 'overview' | 'strength' | 'muscles' | 'body' | 'awards';
+const TABS: { id: TabId; name: string }[] = [
+  { id: 'overview', name: "Огляд" },
+  { id: 'strength', name: "Сила" },
+  { id: 'muscles', name: "М’язи" },
+  { id: 'body', name: "Тіло" },
+  { id: 'awards', name: "Нагороди" },
+];
+
 /** Прогрес простою мовою: як тренуєшся, що росте, що стоїть, рекорди, навантаження і всі вправи */
 export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { onBack?: () => void; onOpenExercise: (id: string) => void; onMonth?: () => void; onPhotos?: () => void }) {
   const { sessions, workouts, exerciseById, settings, activities } = useStore();
@@ -31,12 +42,8 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
   const wide = useWindowDimensions().width >= 1000;
   const [query, setQuery] = useState('');
   const scrollRef = useRef<any>(null);
-  const focus = useRef(takeProgressFocus());
-  const onAchLayout = (y: number) => {
-    if (focus.current !== 'ach') return;
-    focus.current = null;
-    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - 20), animated: true }), 150);
-  };
+  // з Качка на головному відкриваємо одразу нагороди
+  const [tab, setTab] = useState<TabId>(() => (takeProgressFocus() === 'ach' ? 'awards' : 'overview'));
   const [gFilter, setGFilter] = useState<string>('all');
   const [showAll, setShowAll] = useState(false);
   const today = toDateKey();
@@ -104,6 +111,15 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
 
   const growing = items.filter((x) => x.change > 0).sort((a, b) => b.change / Math.max(1, b.baseVal ?? 1) - a.change / Math.max(1, a.baseVal ?? 1)).slice(0, 5);
   const stuck = items.filter((x) => x.stalled).slice(0, 4);
+  const index = useMemo(() => strengthIndex(sessions), [sessions]);
+  const verdicts = useMemo(
+    () => buildVerdicts({
+      items, sessions, workouts, weeklyGoal: settings.weeklyGoal, index,
+      nameOf: (id) => exerciseById(id)?.name,
+      groupOf: (id) => exerciseById(id)?.group,
+    }),
+    [items, sessions, workouts, settings.weeklyGoal, index, exerciseById],
+  );
   const prs = useMemo(() => {
     const seen = new Set<string>();
     return computePRs(sessions).filter((r) => (seen.has(r.exerciseId) ? false : (seen.add(r.exerciseId), true))).slice(0, 8);
@@ -263,41 +279,74 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
       <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={wide ? { paddingBottom: insets.bottom + 40, paddingTop: onBack ? 0 : 30 } : { paddingBottom: insets.bottom + 40, paddingTop: onBack ? 0 : 16, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         <View style={{ paddingHorizontal: wide ? 28 : 20 }}>
           <Text style={st.title}>{tr("Прогрес")}</Text>
-          <Text style={st.lead}>{tr("Останні 30 днів у порівнянні з попередніми.")}</Text>
-          {onMonth && onPhotos ? <ShareTiles onMonth={onMonth} onPhotos={onPhotos} /> : null}
         </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={[st.gChips, { paddingHorizontal: wide ? 28 : 16 }]}>
+          {TABS.map((t) => {
+            const on = tab === t.id;
+            return (
+              <Tap key={t.id} onPress={() => { setTab(t.id); scrollRef.current?.scrollTo({ y: 0, animated: false }); }} style={[st.gChip, st.tabChip, on && st.gChipOn]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+                <Text style={[st.gChipText, st.tabText, on && { color: colors.onAccent }]}>{tr(t.name)}</Text>
+              </Tap>
+            );
+          })}
+        </ScrollView>
 
-        {wide ? (
-          <>
-            <View style={{ paddingHorizontal: 28 }}>{overview}<DeloadCard flat /></View>
-            <View style={st.row2}>
-              <View style={st.colHalf}>{growth}</View>
-              <View style={st.colHalf}><VolumeCard flat /></View>
-            </View>
-            <View style={{ paddingHorizontal: 28 }}>{recordsEl}<YearCard flat /></View>
-            <View style={st.row2}>
-              <View style={st.colHalf}><BalanceCard flat /></View>
-              <View style={st.colHalf}><GoalsCard flat /></View>
-              <View style={st.colHalf}><BodyWeightCard wide /></View>
-            </View>
-            <View style={{ paddingHorizontal: 28 }} onLayout={(e) => onAchLayout(e.nativeEvent.layout.y)}><AchievementsCard flat wide /></View>
-          </>
-        ) : (
-          <>
+        {tab === 'overview' ? (
+          <View style={wide ? { paddingHorizontal: 28 } : undefined}>
+            <IndexHero index={index} style={wide ? { marginHorizontal: 0 } : undefined} />
+            {verdicts.length ? (
+              <>
+                <SectionTitle hint={tr("за твоїми записами")} style={wide ? st.secWide : undefined}>{tr("Що робити далі")}</SectionTitle>
+                <Verdicts list={verdicts} onOpenExercise={onOpenExercise} style={wide ? { marginHorizontal: 0 } : undefined} />
+              </>
+            ) : null}
             {overview}
-            <DeloadCard />
-            {growth}
-            {recordsEl}
-            <VolumeCard />
-            <BalanceCard />
-            <YearCard />
-            <GoalsCard />
-            <BodyWeightCard />
-            <View onLayout={(e) => onAchLayout(e.nativeEvent.layout.y)}><AchievementsCard /></View>
-          </>
-        )}
+            {weeksEl}
+            <DeloadCard flat={wide} />
+          </View>
+        ) : null}
 
-        {/* 6. Усі вправи */}
+        {tab === 'strength' ? (
+          <View style={wide ? { paddingHorizontal: 28 } : undefined}>
+            {recordsEl}
+            {growth}
+            <GoalsCard flat={wide} />
+          </View>
+        ) : null}
+
+        {tab === 'muscles' ? (
+          wide ? (
+            <View style={st.row2}>
+              <View style={st.colHalf}><VolumeCard flat /></View>
+              <View style={st.colHalf}><BalanceCard flat /></View>
+            </View>
+          ) : (
+            <>
+              <VolumeCard />
+              <BalanceCard />
+            </>
+          )
+        ) : null}
+
+        {tab === 'body' ? (
+          <>
+            {onPhotos ? <View style={{ paddingHorizontal: wide ? 28 : 20 }}><ShareTiles onPhotos={onPhotos} /></View> : null}
+            <View style={wide ? { paddingHorizontal: 28, maxWidth: 720 } : undefined}><BodyWeightCard wide={wide} /></View>
+          </>
+        ) : null}
+
+        {tab === 'awards' ? (
+          <>
+            {onMonth ? <View style={{ paddingHorizontal: wide ? 28 : 20 }}><ShareTiles onMonth={onMonth} /></View> : null}
+            <View style={wide ? { paddingHorizontal: 28 } : undefined}>
+              <AchievementsCard flat={wide} wide={wide} />
+              <YearCard flat={wide} />
+            </View>
+          </>
+        ) : null}
+
+        {/* Усі вправи: у розділі «Сила» */}
+        {tab === 'strength' ? (
         <View style={{ paddingHorizontal: wide ? 28 : 16 }}>
           <SectionTitle hint={`${items.length}`} style={st.secWide}>{tr("Усі вправи")}</SectionTitle>
           <View style={st.exTools}>
@@ -383,6 +432,7 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
             );
           })()}
         </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -608,6 +658,8 @@ const st = StyleSheet.create({
   gChips: { gap: 8, paddingVertical: 12 },
   gChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair },
   gChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  tabChip: { height: 40, paddingHorizontal: 14, borderRadius: 20 },
+  tabText: { fontSize: 15 },
   gChipText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   gChipN: { color: colors.faint, fontSize: 12, fontWeight: '700' },
   exGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
@@ -694,17 +746,21 @@ const st = StyleSheet.create({
 });
 
 /** Дві плитки: підсумок місяця картинкою і фото прогресу */
-function ShareTiles({ onMonth, onPhotos }: { onMonth: () => void; onPhotos: () => void }) {
+function ShareTiles({ onMonth, onPhotos }: { onMonth?: () => void; onPhotos?: () => void }) {
   return (
     <View style={st.shareRow}>
-      <Tap onPress={onMonth} style={st.shareBtn} accessibilityRole="button">
-        <Icon name="upload" size={16} color={colors.accent} />
-        <Text style={st.shareText}>{tr("Підсумок місяця для сторіс")}</Text>
-      </Tap>
-      <Tap onPress={onPhotos} style={st.shareBtn} accessibilityRole="button">
-        <Icon name="user" size={16} color={colors.accent} />
-        <Text style={st.shareText}>{tr("Фото прогресу")}</Text>
-      </Tap>
+      {onMonth ? (
+        <Tap onPress={onMonth} style={st.shareBtn} accessibilityRole="button">
+          <Icon name="upload" size={16} color={colors.accent} />
+          <Text style={st.shareText}>{tr("Підсумок місяця для сторіс")}</Text>
+        </Tap>
+      ) : null}
+      {onPhotos ? (
+        <Tap onPress={onPhotos} style={st.shareBtn} accessibilityRole="button">
+          <Icon name="user" size={16} color={colors.accent} />
+          <Text style={st.shareText}>{tr("Фото прогресу")}</Text>
+        </Tap>
+      ) : null}
     </View>
   );
 }
