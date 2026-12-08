@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { ExerciseArt, ExerciseHowTo, ExerciseMuscles, ExerciseThumb } from '../components/ExerciseArt';
 import { Equip, equipList, equipName, equipOf } from '../data/exerciseInfo';
+import { TargetEdit } from '../components/TargetEdit';
 import { Icon } from '../components/Icon';
 import { Tap } from '../components/ui';
 import { BRAND, Grad } from '../components/Glow';
@@ -242,6 +243,15 @@ export function ProgramBuilder({
                     <Icon name="x" size={16} color={colors.faint} />
                   </Tap>
                 </View>
+                {ex ? (
+                  <View style={{ paddingLeft: phone ? 28 : 40, paddingBottom: 12 }}>
+                    <TargetEdit
+                      value={day.targets?.[ex.id]}
+                      color={day.color}
+                      onChange={(t) => edit((x) => { const tg = { ...(x[di].targets ?? {}) }; if (t) tg[ex.id] = t; else delete tg[ex.id]; x[di].targets = tg; })}
+                    />
+                  </View>
+                ) : null}
                 {ex && openEx === bl.ids[0] ? (
                   <View style={{ gap: 10, paddingBottom: 12, paddingHorizontal: 4 }}>
                     <ExerciseArt ex={ex} radius={16} />

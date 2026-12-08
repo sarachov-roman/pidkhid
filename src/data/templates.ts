@@ -4,6 +4,18 @@
 
 export type Block = { title: string; ids: string[] };
 import { tr } from '../i18n';
+/** Ціль вправи в дні програми: підходи й діапазон повторів («8–12») */
+export type Target = { sets: number; reps: string };
+
+/** Межі діапазону повторів: «8–12» → [8, 12], «10» → [10, 10] */
+export function repRange(reps: string): [number, number] | null {
+  const m = reps.match(/(\d+)\D*(\d+)?/);
+  if (!m) return null;
+  const lo = Number(m[1]);
+  const hi = m[2] ? Number(m[2]) : lo;
+  return lo > 0 && hi >= lo ? [lo, hi] : null;
+}
+
 export type DayTemplate = {
   id: string;
   /** Коротко, для мітки: «День 1» */
@@ -12,6 +24,8 @@ export type DayTemplate = {
   name: string;
   color: string;
   blocks: Block[];
+  /** Цілі за id вправи (якщо задані) */
+  targets?: Record<string, Target>;
 };
 
 export const TRICEPS: Block = {

@@ -1,4 +1,4 @@
-export type WorkSet = { weight: number; reps: number; /** розминковий підхід: не рахується в рекордах і тоннажі */ warm?: boolean; /** як далося: 1 легко, 2 норм, 3 на межі */ feel?: 1 | 2 | 3 };
+export type WorkSet = { weight: number; reps: number; /** розминковий підхід: не рахується в рекордах і тоннажі */ warm?: boolean; /** як далося: 1 легко, 2 норм, 3 на межі */ feel?: 1 | 2 | 3; /** тип підходу: дроп-сет (одразу після попереднього, з меншою вагою) або до відмови */ kind?: 'drop' | 'fail' };
 import { fmtW, getStepKg, num, pluralTr, tr } from './i18n';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -86,8 +86,9 @@ export function fmtInt(n: number): string {
 
 export function fmtSet(s: WorkSet, timed = false): string {
   const tail = timed ? tr("{0}с", s.reps) : `${s.reps}`;
-  if (!s.weight) return tail;
-  return `${fmtW(s.weight)}×${tail}`;
+  const mark = s.kind === 'drop' ? '↓' : s.kind === 'fail' ? '!' : '';
+  if (!s.weight) return tail + mark;
+  return `${fmtW(s.weight)}×${tail}${mark}`;
 }
 
 /** Робочі підходи (без розминки) */
@@ -139,7 +140,7 @@ export function platesPerSide(weight: number, bar = 20): number[] | null {
 }
 
 /** Що спробувати цього разу, щоб рухатися вперед (подвійна прогресія) */
-export function suggestNext(prev: WorkSet[], timed = false, dumbbell = false): { weight: number; reps: number; reason: string } | null {
+export function suggestNext(prev: WorkSet[], timed = false, dumbbell = false, range?: [number, number] | null): { weight: number; reps: number; reason: string } | null {
   const ws = workSets(prev);
   if (!ws.length) return null;
   const top = topWeight(ws);
@@ -156,7 +157,10 @@ export function suggestNext(prev: WorkSet[], timed = false, dumbbell = false): {
   if (feels.length && feels.filter((f) => f === 3).length * 2 >= atTop.length) {
     return { weight: top, reps: minReps, reason: tr("Минулого разу було на межі. Закріпи ту саму вагу й повтори") };
   }
-  if (minReps >= 10 && atTop.length >= 2) {
+  if (range && minReps >= range[1]) {
+    return { weight: top + step, reps: range[0], reason: tr("Усі підходи на верхній межі плану ({0} повт.). Час додати {1} кг", range[1], num(step)) };
+  }
+  if (!range && minReps >= 10 && atTop.length >= 2) {
     return { weight: top + step, reps: 8, reason: tr("Усі підходи на 10+ повторів. Час додати {0} кг", num(step)) };
   }
   return { weight: top, reps: minReps + 1, reason: tr("Та сама вага, але хоч на 1 повтор більше в слабшому підході") };

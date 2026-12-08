@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAccount } from '../cloud/account';
 import { ExerciseArt, ExerciseHowTo, ExerciseMuscles, ExerciseThumb } from '../components/ExerciseArt';
+import { TargetEdit } from '../components/TargetEdit';
 import { Icon } from '../components/Icon';
 import { Button, Card, Tap } from '../components/ui';
 import { Exercise, presetExercises } from '../data/exercises';
@@ -243,6 +244,20 @@ export function ProgramEditor({
                     <Text style={st.addChipText}>{tr("вправа")}</Text>
                   </Tap>
                 </View>
+                {b.ids.length > 0 ? (
+                  <View style={{ gap: 8, marginTop: 10 }}>
+                    {b.ids.map((id) => (
+                      <View key={id} style={{ gap: 4 }}>
+                        <Text style={{ color: colors.muted, fontSize: 12 }} numberOfLines={1}>{byId(id)?.name ?? id}</Text>
+                        <TargetEdit
+                          value={d.targets?.[id]}
+                          color={d.color}
+                          onChange={(t) => edit((x) => { const tg = { ...(x[di].targets ?? {}) }; if (t) tg[id] = t; else delete tg[id]; x[di].targets = tg; })}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
                 {adding?.day === di && adding.block === bi && (
                   <View style={{ gap: 6 }}>
                     <TextInput value={q} onChangeText={setQ} placeholder={tr("Пошук вправи")} placeholderTextColor={colors.faint} autoFocus style={[st.blockField, { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }]} />

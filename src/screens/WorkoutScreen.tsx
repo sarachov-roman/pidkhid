@@ -7,7 +7,7 @@ import { CardioCard } from '../components/Cardio';
 import { Icon } from '../components/Icon';
 import { Button, Card, Delta, Header, SectionTitle, Tap } from '../components/ui';
 import { SetsDelta } from '../components/WorkoutParts';
-import { dayTemplates, extras, freeDay, templateById } from '../data/templates';
+import { dayTemplates, extras, freeDay, repRange, templateById } from '../data/templates';
 import { useRest } from '../rest';
 import { useStore } from '../store';
 import { useAccount } from '../cloud/account';
@@ -19,7 +19,9 @@ import {
 } from '../utils';
 import { fromW, toV, toW, toWd, tr } from '../i18n';
 
-type Row = { weight: number; reps: number; warm?: boolean; done: boolean; feel?: 1 | 2 | 3 };
+type Row = { weight: number; reps: number; warm?: boolean; done: boolean; feel?: 1 | 2 | 3; kind?: 'drop' | 'fail' };
+
+const workout0Supers = (l?: string[]) => new Set(l ?? []);
 
 /** Екран тренування: усі вправи дня на одній сторінці, цифри вже підставлені, галочка записує підхід */
 export function WorkoutScreen({
@@ -39,8 +41,9 @@ export function WorkoutScreen({
 }) {
   const acc = useAccount();
   const {
-    workoutOn, sessionsOn, startWorkout, toggleExtra, setWorkoutNote, deleteWorkout, planFor, finishWorkout, workouts, repeatLast, settings, moveExercise, draftOf: draftAt, historyOf: histAt,
+    workoutOn, sessionsOn, startWorkout, toggleExtra, setWorkoutNote, deleteWorkout, planFor, finishWorkout, workouts, repeatLast, settings, moveExercise, draftOf: draftAt, historyOf: histAt, toggleSuper,
   } = useStore();
+  const supers = workout0Supers(workoutOn(date)?.supers);
   const rest = useRest();
   const insets = useSafeAreaInsets();
   const today = toDateKey();
@@ -164,16 +167,26 @@ export function WorkoutScreen({
         ) : (
           <View style={st.cards}>
             {ids.map((id, idx) => (
+              <React.Fragment key={`${date}:${id}`}>
               <ExerciseCard
-                key={`${date}:${id}`}
                 exerciseId={id}
                 date={date}
                 finished={finished}
+                superOn={supers.has(id) && idx < ids.length - 1}
+                onSuper={idx < ids.length - 1 && workout ? () => toggleSuper(date, id) : undefined}
                 onOpen={() => onOpenExercise(id)}
                 onSwap={() => onSwap(id)}
                 onUp={idx > 0 ? () => moveExercise(date, id, -1) : undefined}
                 onDown={idx < ids.length - 1 ? () => moveExercise(date, id, 1) : undefined}
               />
+              {supers.has(id) && idx < ids.length - 1 ? (
+                <View style={st.superLink}>
+                  <View style={[st.superLine, { backgroundColor: t.color }]} />
+                  <Text style={[st.superText, { color: t.color }]}>{tr("Суперсет: без відпочинку між цими двома")}</Text>
+                  <View style={[st.superLine, { backgroundColor: t.color }]} />
+                </View>
+              ) : null}
+              </React.Fragment>
             ))}
           </View>
         )}
@@ -293,7 +306,7 @@ function ExerciseCard({
   onOpen,
   onSwap,
   onUp,
-  onDown,
+  onDown, superOn, onSuper,
 }: {
   exerciseId: string;
   date: string;
@@ -302,8 +315,14 @@ function ExerciseCard({
   onSwap: () => void;
   onUp?: () => void;
   onDown?: () => void;
+  /** Вправа з'єднана з наступною в суперсет */
+  superOn?: boolean;
+  onSuper?: () => void;
 }) {
-  const { exerciseById, historyOf, sessionsOn, saveSets, notes, removeExercise, draftOf, setDraft, settings, restBy, setRestFor } = useStore();
+  const { exerciseById, historyOf, sessionsOn, saveSets, notes, removeExercise, draftOf, setDraft, settings, restBy, setRestFor, workoutOn } = useStore();
+  // ціль із програми: скільки підходів і в якому діапазоні повторів
+  const target = templateById(workoutOn(date)?.typeId ?? 'free')?.targets?.[exerciseId];
+  const range = target ? repRange(target.reps) : null;
   const restSec = restBy[exerciseId] ?? settings.restSec;
   // тап перемикає свій час відпочинку для цієї вправи; після найдовшого повертається загальний
   const nextRest = () => {
@@ -339,10 +358,10 @@ function ExerciseCard({
       return draft.map((r) => {
         if (!r.done) return r;
         const s = saved[k++];
-        return { ...r, weight: s.weight, reps: s.reps, warm: s.warm, feel: s.feel };
+        return { ...r, weight: s.weight, reps: s.reps, warm: s.warm, feel: s.feel, kind: s.kind };
       });
     }
-    const doneRows: Row[] = saved.map((s) => ({ weight: s.weight, reps: s.reps, warm: s.warm, feel: s.feel, done: true }));
+    const doneRows: Row[] = saved.map((s) => ({ weight: s.weight, reps: s.reps, warm: s.warm, feel: s.feel, kind: s.kind, done: true }));
     const savedWork = saved.filter((s) => !s.warm).length;
     // для минулих днів не підсовуємо нових підходів до вже записаного
     if (date < today && saved.length > 0) return doneRows;
@@ -350,6 +369,13 @@ function ExerciseCard({
     if (!prevWork.length && saved.length === 0) {
       // першого разу цифр не вгадуємо: один порожній підхід, вагу вписуєш сам
       planned = [{ weight: 0, reps: 0, done: false }];
+    }
+    if (target) {
+      // програма каже, скільки підходів: добираємо до цього числа, цифри беремо з останнього відомого
+      const lastKnown = planned[planned.length - 1] ?? prevWork[prevWork.length - 1];
+      const base = lastKnown ? { weight: lastKnown.weight, reps: lastKnown.reps } : { weight: 0, reps: range?.[0] ?? 0 };
+      if (!prevWork.length && saved.length === 0) planned = [];
+      while (savedWork + planned.length < target.sets) planned.push({ ...base, done: false });
     }
     return [...doneRows, ...planned];
   });
@@ -367,7 +393,7 @@ function ExerciseCard({
     saveSets(
       exerciseId,
       date,
-      rs.filter((r) => r.done).map((r): WorkSet => (r.warm ? { weight: r.weight, reps: r.reps, warm: true } : r.feel ? { weight: r.weight, reps: r.reps, feel: r.feel } : { weight: r.weight, reps: r.reps })),
+      rs.filter((r) => r.done).map((r): WorkSet => (r.warm ? { weight: r.weight, reps: r.reps, warm: true } : { weight: r.weight, reps: r.reps, ...(r.feel ? { feel: r.feel } : {}), ...(r.kind ? { kind: r.kind } : {}) })),
     );
 
   const toggle = (i: number) => {
@@ -375,7 +401,8 @@ function ExerciseCard({
     const next = rows.map((r, j) => (j === i ? { ...r, done: !r.done, feel: r.done ? undefined : r.feel } : r));
     setRows(next);
     persist(next);
-    if (next[i].done && date === today && settings.autoRest !== false) rest.start(restSec);
+    // у суперсеті відпочинок іде лише після другої вправи
+    if (next[i].done && date === today && settings.autoRest !== false && !superOn) rest.start(restSec);
   };
   const edit = (i: number, p: Partial<Row>) => {
     const next = rows.map((r, j) => (j === i ? { ...r, ...p } : r));
@@ -399,7 +426,7 @@ function ExerciseCard({
   };
 
   const planned = rows.filter((r) => !r.done && !r.warm);
-  const sug = prev ? suggestNext(prev.sets, ex.timed, equipOf(ex.id) === 'dumbbell') : null;
+  const sug = prev ? suggestNext(prev.sets, ex.timed, equipOf(ex.id) === 'dumbbell', range) : null;
   const showSug = !!sug && planned.length > 0 && planned.some((r) => r.weight !== sug.weight || r.reps !== sug.reps);
   const applySug = () => {
     if (!sug) return;
@@ -439,6 +466,10 @@ function ExerciseCard({
         <Text style={st.first}>{tr("Першого разу. Впиши вагу й повтори, далі я підкажу, що брати.")}</Text>
       )}
 
+      {target ? (
+        <Text style={st.planLine}>{tr("За програмою:")} <Text style={{ color: colors.ink, fontWeight: '800' }}>{tr("{0} підх. × {1} повт.", target.sets, target.reps)}</Text></Text>
+      ) : null}
+
       {showSug && sug && (
         <Tap onPress={applySug} style={st.goal} accessibilityRole="button">
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -465,7 +496,17 @@ function ExerciseCard({
         return (
           <React.Fragment key={i}>
           <View style={[st.row, r.done && { backgroundColor: alpha(colors.up, 0.1) }]}>
-            <Text style={[st.idx, r.warm && { color: colors.gold }]}>{r.warm ? tr("Р") : workIdx + 1}</Text>
+            <Tap
+              onPress={() => !r.warm && edit(i, { kind: r.kind === 'drop' ? 'fail' : r.kind === 'fail' ? undefined : 'drop' })}
+              disabled={!!r.warm || finished}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={r.kind === 'drop' ? tr("Дроп-сет. Натисни, щоб змінити тип") : r.kind === 'fail' ? tr("До відмови. Натисни, щоб змінити тип") : tr("Звичайний підхід. Натисни, щоб змінити тип")}
+            >
+              <Text style={[st.idx, r.warm && { color: colors.gold }, r.kind === 'drop' && { color: '#5AC8FA' }, r.kind === 'fail' && { color: colors.down }]}>
+                {r.warm ? tr("Р") : r.kind === 'drop' ? tr("Д") : r.kind === 'fail' ? tr("В") : workIdx + 1}
+              </Text>
+            </Tap>
             <NumInput value={toW(r.weight)} decimal width={80} placeholder={ex.bodyweight ? tr("тіло") : '0'} onChange={(v) => edit(i, { weight: fromW(v) })} />
             <Text style={st.x}>×</Text>
             <NumInput value={r.reps} width={64} onChange={(v) => edit(i, { reps: Math.max(0, Math.round(v)) })} />
@@ -518,11 +559,21 @@ function ExerciseCard({
         </View>
       ) : (
         <>
+        {!finished && rows.some((r) => !r.warm) && !rows.some((r) => r.kind) ? (
+          <Text style={st.kindHint}>{tr("Тап по номеру підходу позначає дроп-сет (Д) або підхід до відмови (В).")}</Text>
+        ) : null}
         {!finished ? (
           <Tap onPress={nextRest} hitSlop={6} style={st.restRow} accessibilityRole="button" accessibilityLabel={tr("Відпочинок після підходу: {0}. Натисни, щоб змінити", fmtClock(restSec))}>
             <Icon name="timer" size={15} color={restBy[exerciseId] ? colors.accent : colors.faint} />
             <Text style={[st.restText, restBy[exerciseId] ? { color: colors.ink } : null]}>{tr("Відпочинок {0}", fmtClock(restSec))}</Text>
             <Text style={st.restHint}>{restBy[exerciseId] ? tr("свій для цієї вправи") : tr("як у всіх · змінити")}</Text>
+          </Tap>
+        ) : null}
+        {!finished && onSuper ? (
+          <Tap onPress={onSuper} hitSlop={6} style={st.restRow} accessibilityRole="button" accessibilityState={{ selected: !!superOn }}>
+            <Icon name="layers" size={15} color={superOn ? colors.accent : colors.faint} />
+            <Text style={[st.restText, superOn ? { color: colors.ink } : null]}>{superOn ? tr("У суперсеті з наступною") : tr("Зробити суперсет з наступною")}</Text>
+            {superOn ? <Text style={st.restHint}>{tr("роз'єднати")}</Text> : null}
           </Tap>
         ) : null}
         <View style={st.foot}>
@@ -596,6 +647,11 @@ const st = StyleSheet.create({
   statBig: { color: colors.ink, fontFamily: fonts.display, fontSize: 26, lineHeight: 30, letterSpacing: -0.8 },
   statLabel: { color: colors.muted, fontSize: 13, marginTop: 2 },
   vs: { color: colors.muted, fontSize: 13, marginTop: 10 },
+  superLink: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 28, marginVertical: -4 },
+  superLine: { flex: 1, height: 2, borderRadius: 1, opacity: 0.6 },
+  superText: { fontSize: 12, fontWeight: '800' },
+  kindHint: { color: colors.faint, fontSize: 12, marginTop: 10 },
+  planLine: { color: colors.muted, fontSize: 13, marginTop: 12 },
   restRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 12, minHeight: 28 },
   restText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
   restHint: { color: colors.faint, fontSize: 12 },

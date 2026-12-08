@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Avatar } from '../components/Avatar';
 import { Button, Card, Header, SectionTitle, Tap } from '../components/ui';
+import { templateById } from '../data/templates';
 import { useStore } from '../store';
 import { useSync } from '../sync';
 import { useAccount } from '../cloud/account';
@@ -228,7 +229,7 @@ function SegS<T extends string>({ items, value, onPick }: { items: { key: T; lab
 /** Дані: копія, відновлення, старий GitHub і стирання */
 export function DataScreen({ onBack }: { onBack: () => void }) {
   const acc = useAccount();
-  const { exportJson, importJson, resetAll, workouts, sessions } = useStore();
+  const { exportJson, importJson, resetAll, workouts, sessions, exerciseById, activities, bodyweight } = useStore();
   const insets = useSafeAreaInsets();
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [pasted, setPasted] = useState('');
@@ -259,6 +260,37 @@ export function DataScreen({ onBack }: { onBack: () => void }) {
     setTimeout(() => setMsg(null), 4000);
   };
 
+  // таблиця для Excel чи Google Sheets: один рядок на підхід, далі кардіо й вага тіла
+  const saveCsv = () => {
+    const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows: string[] = [[tr("Дата"), tr("Тренування"), tr("Вправа"), tr("Підхід"), tr("Вага, кг"), tr("Повтори"), tr("Тип"), tr("Як далося")].map(q).join(';')];
+    const typeOf = new Map(workouts.map((w) => [w.date, templateById(w.typeId)?.name ?? '']));
+    for (const x of [...sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) {
+      const name = exerciseById(x.exerciseId)?.name ?? x.exerciseId;
+      x.sets.forEach((st0, i) => {
+        const kind = st0.warm ? tr("розминка") : st0.kind === 'drop' ? tr("дроп-сет") : st0.kind === 'fail' ? tr("до відмови") : '';
+        const feel = st0.feel === 1 ? tr("легко") : st0.feel === 2 ? tr("норм") : st0.feel === 3 ? tr("на межі") : '';
+        rows.push([x.date, typeOf.get(x.date) ?? '', name, i + 1, String(st0.weight).replace('.', ','), st0.reps, kind, feel].map(q).join(';'));
+      });
+    }
+    for (const a of activities) rows.push([a.date, tr("Кардіо"), a.kind, '', a.km ? String(a.km).replace('.', ',') + ' km' : '', a.minutes + ' min', '', ''].map(q).join(';'));
+    for (const b of bodyweight) rows.push([b.date, tr("Вага тіла"), '', '', String(b.kg).replace('.', ','), '', '', ''].map(q).join(';'));
+    try {
+      // мітка на початку, щоб Excel прочитав кирилицю
+      const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `nextset-${toDateKey()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      say(tr("Таблицю збережено. Шукай її в «Завантаженнях»."));
+    } catch {
+      say(tr("Не вдалося зберегти таблицю."), false);
+    }
+  };
   const saveFile = async () => {
     const json = exportJson();
     try {
@@ -367,6 +399,7 @@ export function DataScreen({ onBack }: { onBack: () => void }) {
           <View style={st.btns}>
             <Button kind="ghost" icon="download" label={tr("Зберегти файл")} onPress={saveFile} style={st.btn} />
             <Button kind="ghost" icon="copy" label={tr("Скопіювати текстом")} onPress={copyText} style={st.btn} />
+            {Platform.OS === 'web' ? <Button kind="ghost" icon="download" label={tr("Таблиця для Excel")} onPress={saveCsv} style={st.btn} /> : null}
           </View>
           {msg && (
             <View style={st.msg}>

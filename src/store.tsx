@@ -30,6 +30,8 @@ export type Workout = {
   plan?: string[];
   /** Коли натиснув «Завершити тренування» */
   finishedAt?: number;
+  /** Суперсети: id вправ, які робляться разом із наступною в плані, без відпочинку між ними */
+  supers?: string[];
   /** Раніше завершені тренування цього ж дня: який був день і скільки тривало (мс) */
   parts?: { typeId: string; ms: number }[];
   /** Чернетки підходів за id вправи: що вписано, але ще не відмічено галочкою (щоб не зникало при переходах) */
@@ -44,7 +46,7 @@ export function workoutMs(w?: Workout | null): number {
   return cur + (w.parts ?? []).reduce((n, p) => n + p.ms, 0);
 }
 
-export type DraftRow = { weight: number; reps: number; warm?: boolean; done: boolean; feel?: 1 | 2 | 3 };
+export type DraftRow = { weight: number; reps: number; warm?: boolean; done: boolean; feel?: 1 | 2 | 3; kind?: 'drop' | 'fail' };
 
 export type BodyWeight = { date: string; kg: number };
 
@@ -288,6 +290,8 @@ type Store = {
   reopenWorkout: (date: string) => void;
   /** Ще одне тренування в той самий день: завершене лишається, час рахується окремо і складається */
   startAnother: (date: string, typeId: string) => void;
+  /** З'єднати вправу з наступною в суперсет або роз'єднати */
+  toggleSuper: (date: string, exerciseId: string) => void;
   /** Видалити тренування разом з усіма підходами цього дня */
   deleteWorkout: (date: string) => void;
   /** Записати підходи вправи на дату (порожній список прибирає вправу з дня) */
@@ -562,6 +566,13 @@ export function StoreProvider({
     setData((d) => patchWorkout(d, date, (w) => ({ ...w, finishedAt: Date.now() })));
   }, []);
 
+  const toggleSuper = useCallback((date: string, exerciseId: string) => {
+    setData((d) => patchWorkout(d, date, (w) => {
+      const cur = w.supers ?? [];
+      return { ...w, supers: cur.includes(exerciseId) ? cur.filter((x) => x !== exerciseId) : [...cur, exerciseId] };
+    }));
+  }, []);
+
   const startAnother = useCallback((date: string, typeId: string) => {
     setData((d) => {
       const w = d.workouts.find((x) => x.date === date);
@@ -720,13 +731,13 @@ export function StoreProvider({
     () => ({
       ready, exercises, sessions: data.sessions, workouts, bodyweight, notes: data.notes, settings: data.settings,
       exerciseById, workoutOn, sessionsOn, historyOf,
-      startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout, startAnother,
+      startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout, startAnother, toggleSuper,
       deleteWorkout, saveSets, deleteSession, addExercise,
       setNote, setBodyweight, removeBodyweight, activities, addActivity, removeActivity, measures, setMeasure, restBy, setRestFor, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError,
       updatedAt: data.updatedAt ?? 0, program: data.program ?? null, programName: data.programName ?? null, setProgram, photos, addPhoto, removePhoto,
     }),
     [ready, exercises, data.sessions, data.notes, data.settings, workouts, bodyweight, exerciseById, workoutOn, sessionsOn,
-      historyOf, startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout, startAnother,
+      historyOf, startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout, startAnother, toggleSuper,
       deleteWorkout, saveSets, deleteSession, addExercise,
       setNote, setBodyweight, removeBodyweight, activities, addActivity, removeActivity, measures, setMeasure, restBy, setRestFor, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError, data.updatedAt,
       data.program, data.programName, setProgram, photos, addPhoto, removePhoto],
