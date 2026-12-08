@@ -13,6 +13,7 @@ import { VolumeCard } from '../components/VolumeCard';
 import { IndexHero, Verdicts } from '../components/ProgressHero';
 import { buildVerdicts, groupChanges, strengthIndex, trainingStatus } from '../progressIndex';
 import { GroupDrivers, RecoveryCard } from '../components/ProgressExtras';
+import { LevelsCard, WeekReport } from '../components/ProgressMore';
 import { cardioMinutes } from '../components/Cardio';
 import { Button, Card, Delta, Header, SectionTitle, Segmented, Tap } from '../components/ui';
 import { ExerciseArt, ExerciseHowTo, ExerciseMuscles, ExerciseThumb } from '../components/ExerciseArt';
@@ -320,6 +321,8 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
             ) : null}
             <SectionTitle hint={tr("зараз")} style={wide ? st.secWide : undefined}>{tr("Відновлення м’язів")}</SectionTitle>
             <RecoveryCard style={wide ? { marginHorizontal: 0 } : undefined} />
+            <SectionTitle hint={tr("проти тижня перед ним")} style={wide ? st.secWide : undefined}>{tr("Звіт тижня")}</SectionTitle>
+            <WeekReport style={wide ? { marginHorizontal: 0 } : undefined} />
             {overview}
             {weeksEl}
             <DeloadCard flat={wide} />
@@ -328,6 +331,8 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
 
         {tab === 'strength' ? (
           <View style={wide ? { paddingHorizontal: 28 } : undefined}>
+            <SectionTitle hint={tr("відносно ваги тіла")} style={wide ? st.secWide : undefined}>{tr("Рівень сили")}</SectionTitle>
+            <LevelsCard onOpenExercise={onOpenExercise} onNeedWeight={() => setTab('body')} style={wide ? { marginHorizontal: 0 } : undefined} />
             {recordsEl}
             {growth}
             <GoalsCard flat={wide} />

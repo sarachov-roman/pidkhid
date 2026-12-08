@@ -1,6 +1,6 @@
 import { Exercise } from './data/exercises';
 import { templateById } from './data/templates';
-import { Session, Workout } from './store';
+import { Session, Workout, workoutMs } from './store';
 import { computePRs, fromDateKey, volume, workSets } from './utils';
 import { fmtW, locale, num, prefs, toT, tr, tUnit, wUnit, pluralTr } from './i18n';
 
@@ -40,7 +40,7 @@ export function monthStats(ym: string, workouts: Workout[], sessions: Session[],
   const freq = new Map<string, number>();
   for (const s of inM) freq.set(s.exerciseId, (freq.get(s.exerciseId) ?? 0) + 1);
   const top = [...freq.entries()].sort((a, b) => b[1] - a[1])[0];
-  const minutes = ws.reduce((n, w) => n + (w.startedAt && (w.finishedAt ?? w.endedAt) ? Math.max(0, ((w.finishedAt ?? w.endedAt)! - w.startedAt) / 60000) : 0), 0);
+  const minutes = ws.reduce((n, w) => n + workoutMs(w) / 60000, 0);
   return {
     ym, year: y, month: m - 1,
     workouts: ws.length,

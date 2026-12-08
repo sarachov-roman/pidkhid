@@ -30,9 +30,19 @@ export type Workout = {
   plan?: string[];
   /** Коли натиснув «Завершити тренування» */
   finishedAt?: number;
+  /** Раніше завершені тренування цього ж дня: який був день і скільки тривало (мс) */
+  parts?: { typeId: string; ms: number }[];
   /** Чернетки підходів за id вправи: що вписано, але ще не відмічено галочкою (щоб не зникало при переходах) */
   drafts?: Record<string, DraftRow[]>;
 };
+
+/** Тривалість тренування в мс разом із раніше завершеними частинами дня */
+export function workoutMs(w?: Workout | null): number {
+  if (!w) return 0;
+  const end = w.finishedAt ?? w.endedAt;
+  const cur = w.startedAt && end ? Math.max(0, end - w.startedAt) : 0;
+  return cur + (w.parts ?? []).reduce((n, p) => n + p.ms, 0);
+}
 
 export type DraftRow = { weight: number; reps: number; warm?: boolean; done: boolean; feel?: 1 | 2 | 3 };
 
@@ -65,6 +75,8 @@ export type Settings = {
   remindHour?: number;
   /** Після скількох днів без тренування нагадувати */
   remindAfter?: number;
+  /** Стать: лише для нормативів сили */
+  sex?: 'm' | 'f';
 };
 
 export type Data = {
@@ -185,6 +197,7 @@ export function migrate(raw: any): Data {
       remind: st.remind === true,
       remindHour: Number.isFinite(st.remindHour) ? st.remindHour : 18,
       remindAfter: Number.isFinite(st.remindAfter) ? st.remindAfter : 2,
+      sex: st.sex === 'f' ? 'f' : st.sex === 'm' ? 'm' : undefined,
     },
     photos: Array.isArray(raw?.photos) ? raw.photos.filter((x: any) => x && typeof x.uri === 'string' && typeof x.date === 'string') : [],
     photosDeleted: Array.isArray(raw?.photosDeleted) ? raw.photosDeleted.filter((x: any) => typeof x === 'string').slice(-500) : [],
@@ -261,6 +274,8 @@ type Store = {
   moveExercise: (date: string, exerciseId: string, dir: -1 | 1) => void;
   finishWorkout: (date: string) => void;
   reopenWorkout: (date: string) => void;
+  /** Ще одне тренування в той самий день: завершене лишається, час рахується окремо і складається */
+  startAnother: (date: string, typeId: string) => void;
   /** Видалити тренування разом з усіма підходами цього дня */
   deleteWorkout: (date: string) => void;
   /** Записати підходи вправи на дату (порожній список прибирає вправу з дня) */
@@ -529,6 +544,25 @@ export function StoreProvider({
     setData((d) => patchWorkout(d, date, (w) => ({ ...w, finishedAt: Date.now() })));
   }, []);
 
+  const startAnother = useCallback((date: string, typeId: string) => {
+    setData((d) => {
+      const w = d.workouts.find((x) => x.date === date);
+      if (!w) return d;
+      const end = w.finishedAt ?? w.endedAt;
+      const ms = w.startedAt && end ? Math.max(0, end - w.startedAt) : 0;
+      const cur = planOf(d, w);
+      const plan = startPlan(d, date, typeId);
+      const next: Workout = {
+        ...w,
+        parts: [...(w.parts ?? []), { typeId: w.typeId, ms }],
+        typeId,
+        plan: [...cur, ...plan.filter((id) => !cur.includes(id))],
+        startedAt: undefined, endedAt: undefined, finishedAt: undefined,
+      };
+      return { ...d, workouts: d.workouts.map((x) => (x === w ? next : x)) };
+    });
+  }, []);
+
   const reopenWorkout = useCallback((date: string) => {
     setData((d) => patchWorkout(d, date, (w) => ({ ...w, finishedAt: undefined })));
   }, []);
@@ -652,13 +686,13 @@ export function StoreProvider({
     () => ({
       ready, exercises, sessions: data.sessions, workouts, bodyweight, notes: data.notes, settings: data.settings,
       exerciseById, workoutOn, sessionsOn, historyOf,
-      startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout,
+      startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout, startAnother,
       deleteWorkout, saveSets, deleteSession, addExercise,
       setNote, setBodyweight, removeBodyweight, activities, addActivity, removeActivity, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError,
       updatedAt: data.updatedAt ?? 0, program: data.program ?? null, programName: data.programName ?? null, setProgram, photos, addPhoto, removePhoto,
     }),
     [ready, exercises, data.sessions, data.notes, data.settings, workouts, bodyweight, exerciseById, workoutOn, sessionsOn,
-      historyOf, startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout,
+      historyOf, startWorkout, toggleExtra, setWorkoutNote, planFor, addToPlan, repeatLast, draftOf, setDraft, removeExercise, swapExercise, moveExercise, finishWorkout, reopenWorkout, startAnother,
       deleteWorkout, saveSets, deleteSession, addExercise,
       setNote, setBodyweight, removeBodyweight, activities, addActivity, removeActivity, setSettings, exportJson, importJson, resetAll, getData, applyRemote, saveError, data.updatedAt,
       data.program, data.programName, setProgram, photos, addPhoto, removePhoto],

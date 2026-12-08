@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import { Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
-import { Button, Card, Header, SectionTitle, Tap } from '../components/ui';
+import { Button, Card, Chip, Header, SectionTitle, Tap } from '../components/ui';
 import { SetsDelta } from '../components/WorkoutParts';
-import { extraLabel, templateById } from '../data/templates';
-import { useStore } from '../store';
+import { dayTemplates, extraLabel, templateById } from '../data/templates';
+import { useStore, workoutMs } from '../store';
 import { cardioLine } from '../components/Cardio';
 import { alpha, colors, fonts, mix, radius } from '../theme';
 import {
-  best1RM, fmtDuration, fmtInt, fmtNum, fmtSets, formatDay, formatDayLong, markPRs, topWeight, volume, workSets,
+  best1RM, fmtDuration, fmtInt, fmtNum, fmtSets, formatDay, formatDayLong, markPRs, toDateKey, topWeight, volume, workSets,
   cmpProgress,
 } from '../utils';
 import { fmtW, toV, tr } from '../i18n';
@@ -25,7 +25,8 @@ export function SummaryScreen({
   onBack: () => void;
   onDone: () => void;
 }) {
-  const { workoutOn, sessionsOn, historyOf, exerciseById, workouts, reopenWorkout, activities } = useStore();
+  const { workoutOn, sessionsOn, historyOf, exerciseById, workouts, reopenWorkout, activities, startAnother } = useStore();
+  const [another, setAnother] = useState(false);
   const cardio = activities.filter((a) => a.date === date);
   const insets = useSafeAreaInsets();
   const [copied, setCopied] = useState(false);
@@ -43,7 +44,8 @@ export function SummaryScreen({
   const curVol = done.filter((s) => both.has(s.exerciseId)).reduce((n, s) => n + volume(s.sets), 0);
   const volDelta = prevVol > 0 && curVol > 0 ? Math.round(((curVol - prevVol) / prevVol) * 100) : null;
   const partial = both.size < new Set(prevS.map((s) => s.exerciseId)).size;
-  const duration = workout?.startedAt && (workout.finishedAt ?? workout.endedAt) ? (workout.finishedAt ?? workout.endedAt!) - workout.startedAt : 0;
+  const duration = workoutMs(workout);
+  const earlier = (workout?.parts ?? []).map((p) => templateById(p.typeId)?.name).filter(Boolean);
 
   const items = done.map((s) => {
     const ex = exerciseById(s.exerciseId);
@@ -101,7 +103,7 @@ export function SummaryScreen({
         <View style={[st.hero, { backgroundColor: mix(t.color, colors.surface, 0.17), borderColor: alpha(t.color, 0.4) }]}>
           <Text style={[st.kicker, { color: t.color }]}>{t.id === 'free' ? t.name : t.short}</Text>
           <Text style={st.title}>{workout?.finishedAt ? tr("Тренування завершено") : tr("Підсумок дня")}</Text>
-          <Text style={st.sub}>{t.id === 'free' ? formatDayLong(date) : `${t.name}, ${formatDayLong(date)}`}</Text>
+          <Text style={st.sub}>{[...earlier, t.id === 'free' && !earlier.length ? null : t.name].filter(Boolean).join(' + ')}{earlier.length || t.id !== 'free' ? ', ' : ''}{formatDayLong(date)}</Text>
           <View style={st.stats}>
             {duration > 60000 ? <Big value={fmtDuration(duration)} label={tr("тривалість")} /> : null}
             <Big value={String(setsCount)} label={tr("підходів")} />
@@ -182,6 +184,20 @@ export function SummaryScreen({
             <Tap onPress={() => { reopenWorkout(date); onBack(); }} hitSlop={8} style={{ alignSelf: 'center', marginTop: 6 }}>
               <Text style={st.reopen}>{tr("Повернутися до тренування й дописати")}</Text>
             </Tap>
+          ) : null}
+          {workout?.finishedAt && date === toDateKey() ? (
+            another ? (
+              <View style={{ gap: 8, marginTop: 10 }}>
+                <Text style={st.meta}>{tr("Яке тренування буде другим? Зроблене лишиться, час складеться.")}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {dayTemplates.map((d) => (
+                    <Chip key={d.id} label={d.id === 'free' ? d.name : `${d.short}: ${d.name}`} onPress={() => { startAnother(date, d.id); onBack(); }} />
+                  ))}
+                </View>
+              </View>
+            ) : (
+              <Button kind="ghost" icon="plus" label={tr("Ще одне тренування сьогодні")} onPress={() => setAnother(true)} style={{ height: 48, marginTop: 6 }} />
+            )
           ) : null}
         </View>
       </ScrollView>
