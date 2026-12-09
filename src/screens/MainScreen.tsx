@@ -251,7 +251,7 @@ export function MainScreen({
         <View style={m.top}>
           <View style={m.brand}>
             <Image source={require('../../assets/logo-mark.png')} style={m.logo} />
-            <Image source={require('../../assets/wordmark.png')} style={m.wordmark} accessibilityLabel="Caesar Gym" />
+            <Image source={require('../../assets/wordmark.png')} style={m.wordmark} accessibilityLabel="Virtus" />
           </View>
           <Tap onPress={() => onSection('settings')} accessibilityLabel={tr("Налаштування й акаунт")}>
             <Avatar name={profile?.display_name || tr("Я")} uri={profile?.avatar} seed={profile?.id ?? 'me'} size={36} />

@@ -13,7 +13,7 @@ function createWindow() {
     height: 820,
     minWidth: 360,
     minHeight: 560,
-    title: 'Caesar Gym',
+    title: 'Virtus',
     backgroundColor: '#07070B',
     show: false,
     webPreferences: { contextIsolation: true, sandbox: true },

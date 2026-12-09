@@ -95,7 +95,7 @@ export function SettingsScreen({ onBack, onAccount, onData }: { onBack?: () => v
           <Row icon="message" label={tr("Нагадування")} value={settings.remind ? `${settings.remindHour ?? 18}:00` : tr("вимкнено")} open={open === 'remind'} onPress={() => flip('remind')}>
             <Toggle
               label={tr("Нагадувати про тренування")}
-              hint={tr("Якщо кілька днів не тренувався, Caesar Gym нагадає, який день наступний")}
+              hint={tr("Якщо кілька днів не тренувався, Virtus нагадає, який день наступний")}
               on={!!settings.remind}
               onChange={async (v) => {
                 setSettings({ remind: v });
@@ -170,7 +170,7 @@ export function SettingsScreen({ onBack, onAccount, onData }: { onBack?: () => v
           <Row icon="send" label={tr("Написати розробнику")} onPress={() => void writeToDev(acc.user?.email ?? null)} go />
           <Row icon="check" label={tr("Політика конфіденційності")} last onPress={() => void Linking.openURL(PRIVACY_URL)} go />
         </View>
-        <Text style={st.version}>Caesar Gym {APP_VERSION} · {tr("Анімації вправ:")} <Text style={{ textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://gymvisual.com/')} accessibilityRole="link">© Gym visual</Text></Text>
+        <Text style={st.version}>Virtus {APP_VERSION} · {tr("Анімації вправ:")} <Text style={{ textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://gymvisual.com/')} accessibilityRole="link">© Gym visual</Text></Text>
       </ScrollView>
     </View>
   );
@@ -182,12 +182,12 @@ async function writeToDev(email: string | null) {
   const scr: any = (globalThis as any).screen ?? {};
   const standalone = (globalThis as any).matchMedia?.('(display-mode: standalone)')?.matches || nav.standalone;
   const info = [
-    `Caesar Gym ${APP_VERSION} · ${Platform.OS}${standalone ? ' · app' : ''}`,
+    `Virtus ${APP_VERSION} · ${Platform.OS}${standalone ? ' · app' : ''}`,
     `${nav.userAgent ?? ''}`,
     `screen ${scr.width ?? '?'}×${scr.height ?? '?'} · ${prefs.lang} · ${prefs.weight} · ${prefs.length}`,
     email ? `account: ${email}` : 'no account',
   ].join('\n');
-  const subject = tr("Caesar Gym: відгук");
+  const subject = tr("Virtus: відгук");
   const body = `${tr("Що сталося або що хочеш запропонувати:")}\n\n\n\n${tr("Як повторити (якщо це помилка):")}\n1.\n2.\n\n— — —\n${info}`;
   const url = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   try {

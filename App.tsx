@@ -185,7 +185,7 @@ function Navigator({ client }: { client?: ClientNav } = {}) {
         ) : (
           <View style={styles.topBrand}>
             <Image source={require('./assets/logo-mark.png')} style={styles.sideIcon} />
-            <Image source={require('./assets/wordmark.png')} style={styles.wordmark} accessibilityLabel="Caesar Gym" />
+            <Image source={require('./assets/wordmark.png')} style={styles.wordmark} accessibilityLabel="Virtus" />
           </View>
         )}
         <View style={styles.topNav}>

@@ -108,7 +108,7 @@ async function drawWordmark(ctx: CanvasRenderingContext2D, x: number, y: number,
     ctx.drawImage(img, x, y, (h * img.width) / img.height, h);
   } catch {
     ctx.fillStyle = '#F4F4F2';
-    ctx.fillText('CAESAR GYM', x, y + h);
+    ctx.fillText('VIRTUS', x, y + h);
   }
 }
 
