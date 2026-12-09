@@ -4,7 +4,8 @@ import React, { useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card, SectionTitle, Tap } from './ui';
 import { Icon, IconName } from './Icon';
-import { levelOf, Mascot, rankOf, UNLOCKS } from './Mascot';
+import { levelOf, rankOf } from './Mascot';
+import { RANK_INFO, RankPath, RankPortrait } from './Legion';
 import { dayTemplates } from '../data/templates';
 import { Session, useStore } from '../store';
 import { alpha, colors, fonts } from '../theme';
@@ -354,7 +355,7 @@ function MonthChallenge({ months, wide }: { months: MonthCh[]; wide?: boolean })
               </View>
             ))}
           </View>
-          <Text style={st.hint}>{tr("Пропустив місяць — медаль згоріла. Кожна зібрана медаль качає Качка.")}</Text>
+          <Text style={st.hint}>{tr("Пропустив місяць — медаль згоріла. Кожна зібрана медаль піднімає твій ранг.")}</Text>
         </View>
       </View>
     </View>
@@ -440,35 +441,19 @@ export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolea
       <SectionTitle hint={`${k} ${pts(k)}`} style={flat ? { paddingHorizontal: 0 } : undefined}>{tr("Досягнення")}</SectionTitle>
       <Card style={[st.card, flat && st.flat]}>
         <View style={[st.hero, wide && { flexDirection: 'row', alignItems: 'center' }]}>
-          <View style={st.mascotBox}>
-            <View style={[st.caesar, { width: wide ? 190 : 170, height: wide ? 190 : 170, borderRadius: 95 }]}>
-              <Image source={require('../../assets/caesar.jpg')} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Caesar" />
-            </View>
-            <View style={st.caesarSign}><Mascot k={k} size={72} /></View>
-          </View>
+          <View style={st.mascotBox}><RankPortrait k={k} size={wide ? 200 : 176} /></View>
           <View style={{ flex: 1, gap: 6, alignSelf: 'stretch', justifyContent: 'center' }}>
-            <Text style={st.lvlCap}>{tr("Твій знак легіону")}</Text>
+            <Text style={st.lvlCap}>{lv.n ? RANK_INFO[lv.n - 1].latin : tr("Старт")}</Text>
             <Text style={st.lvlName}>{lv.n ? rankOf(lv.n) : tr("Новобранець")}</Text>
+            <Text style={st.small}>{tr(lv.n ? RANK_INFO[lv.n - 1].desc : "Зроби перше досягнення, і ти в легіоні.")}</Text>
             {lv.next ? (
-              <>
-                <Text style={st.small}>{tr("Наступне: {0} — ще {1} {2}", tr(lv.next.name).toLowerCase(), left, pts(left))}</Text>
-                <View style={st.track}><View style={[st.fill, { width: `${Math.max(4, ((k - lv.prevAt) / (lv.next.at - lv.prevAt)) * 100)}%`, backgroundColor: colors.accent }]} /></View>
-              </>
-            ) : (
-              <Text style={st.small}>{tr("Знак зібрано повністю. Ave, Caesar!")}</Text>
-            )}
-            <Text style={st.hint}>{tr("Кожен рівень медалі, секретка і медаль місяця — це +1 до знака")}</Text>
-            {all ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.stages}>
-              {UNLOCKS.map((u) => (
-                <View key={u.at} style={[st.stage, k >= u.at && st.stageOn]}>
-                  <View style={{ opacity: k >= u.at ? 1 : 0.18 }}><Mascot k={u.at} size={42} /></View>
-                  <Text style={[st.stageTxt, k >= u.at && { color: colors.ink }]} numberOfLines={1}>{tr(u.name)}</Text>
-                  <Text style={st.stageAt}>{u.at}</Text>
-                </View>
-              ))}
-            </ScrollView> : null}
+              <View style={st.track}><View style={[st.fill, { width: `${Math.max(4, ((k - lv.prevAt) / (lv.next.at - lv.prevAt)) * 100)}%`, backgroundColor: colors.accent }]} /></View>
+            ) : null}
+            <Text style={st.hint}>{tr("Кожен рівень медалі, секретка і медаль місяця — це +1 до рангу")}</Text>
           </View>
         </View>
+
+        <RankPath k={k} />
 
         <MonthChallenge months={months} wide={wide} />
 
@@ -512,14 +497,14 @@ export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolea
   );
 }
 
-/** Маленький Качок на головному: світиться, тап — до досягнень */
+/** Портрет Цезаря на головному: рамка за рангом, тап — до досягнень */
 export function MascotBadge({ onPress, size = 58 }: { onPress: () => void; size?: number }) {
   const { list, k } = useAchData();
   const lv = levelOf(k);
   const fresh = list.some((a) => a.done && a.date && a.date >= toDateKey(addDays(new Date(), -6)));
   return (
     <Tap onPress={onPress} style={[st.mBadge, { width: size + 14, height: size + 14, borderRadius: (size + 14) / 2 }]} accessibilityRole="button" accessibilityLabel={tr("Досягнення: рівень {0}", lv.n)}>
-      <Mascot k={k} size={size} />
+      <RankPortrait k={k} size={size + 14} numeral={false} />
       <View style={st.mLvl}><Text style={st.mLvlText}>{rankOf(lv.n)}</Text></View>
       {fresh ? <View style={st.mDot} /> : null}
     </Tap>
@@ -538,7 +523,7 @@ const st = StyleSheet.create({
   catHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 },
   catName: { color: colors.ink, fontSize: 13, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6 },
   catN: { color: colors.faint, fontSize: 12, fontWeight: '700' },
-  mBadge: { alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.accent, 0.08), borderWidth: 1, borderColor: alpha(colors.accent, 0.4), shadowColor: colors.accent, shadowOpacity: 0.55, shadowRadius: 16, shadowOffset: { width: 0, height: 0 } },
+  mBadge: { alignItems: 'center', justifyContent: 'center', shadowColor: colors.accent, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } },
   mLvl: { position: 'absolute', bottom: -6, alignSelf: 'center', minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg },
   mLvlText: { color: '#1A1408', fontSize: 10, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.5 },
   mDot: { position: 'absolute', top: 2, right: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#FF4D3D', borderWidth: 2, borderColor: colors.bg },
