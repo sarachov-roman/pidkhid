@@ -1935,4 +1935,6 @@ export const en: Record<string, string> = {
   "пройдено": "done",
   "ще {0}": "{0} more",
   "До {0}": "To {0}",
+  "{0}, розгорнути": "{0}, expand",
+  "{0} з {1} підходів": "{0} of {1} sets",
 };

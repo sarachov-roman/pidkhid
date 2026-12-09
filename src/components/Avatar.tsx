@@ -3,7 +3,7 @@ import { Image, Platform, Text } from 'react-native';
 import { fonts, textOn } from '../theme';
 import { Grad, gradOf } from './Glow';
 
-const AV = ['#D8B25A', '#FFFFFF', '#3DD9FF', '#FF4D3D', '#B4A2FF', '#8E8E93'];
+const AV = ['#D8B25A', '#EFE4CC', '#D9764A', '#C8452F', '#B07BC0', '#8E8E93'];
 export const avColor = (seed: string) => AV[[...seed].reduce((n, ch) => n + ch.charCodeAt(0), 0) % AV.length];
 
 /** Кругла аватарка: фото, якщо є, інакше перша літера на кольоровому градієнті */

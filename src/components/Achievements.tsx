@@ -27,7 +27,7 @@ export type Ach = {
 export type MonthCh = { key: string; kind: 'wk' | 'ton' | 'sets' | 'pr'; target: number; value: number; ok: boolean; current: boolean; first: boolean };
 
 /** Бронза, срібло, золото, вольт, діамант */
-export const TIER_C = ['#CD7F32', '#D9DEE3', '#FFC93C', '#D8B25A', '#3DD9FF'];
+export const TIER_C = ['#CD7F32', '#D9DEE3', '#FFC93C', '#D8B25A', '#B07BC0'];
 const TIER_N = ['Бронза', 'Срібло', 'Золото', 'Вольт', 'Діамант'];
 
 const CATS: { id: string; name: string }[] = [

@@ -293,7 +293,7 @@ export function ProgressScreen({ onBack, onOpenExercise, onMonth, onPhotos }: { 
         <View style={{ paddingHorizontal: wide ? 28 : 20 }}>
           <Text style={st.title}>{tr("Прогрес")}</Text>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={[st.gChips, { paddingHorizontal: wide ? 28 : 16 }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={[st.gChips, { paddingHorizontal: wide ? 28 : 16, gap: 6, flexGrow: 1 }]}>
           {TABS.map((t) => {
             const on = tab === t.id;
             return (
@@ -716,8 +716,8 @@ const st = StyleSheet.create({
   repN: { color: colors.muted, fontSize: 12, fontWeight: '700' },
   repW: { color: colors.ink, fontFamily: fonts.display, fontSize: 22, marginTop: 2 },
   repD: { color: colors.faint, fontSize: 11, marginTop: 2 },
-  tabChip: { height: 40, paddingHorizontal: 14, borderRadius: 20 },
-  tabText: { fontSize: 15 },
+  tabChip: { height: 38, paddingHorizontal: 9, borderRadius: 19, flexGrow: 1, justifyContent: 'center' },
+  tabText: { fontSize: 14 },
   gChipText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   gChipN: { color: colors.faint, fontSize: 12, fontWeight: '700' },
   exGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

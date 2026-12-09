@@ -1,5 +1,5 @@
 import { equipOf } from '../data/exerciseInfo';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExerciseThumb } from '../components/ExerciseArt';
@@ -92,6 +92,8 @@ export function WorkoutScreen({
   );
   const canFinish = date === today && !finished && setsCount > 0;
   const doneIds = new Set(done.map((s) => s.exerciseId));
+  // розгорнута одна вправа: перша, де ще не було підходів; решта — компактні рядки
+  const [openId, setOpenId] = useState<string | null>(() => ids.find((id) => !doneIds.has(id)) ?? ids[0] ?? null);
 
   return (
     <View style={{ flex: 1, paddingTop: insets.top }}>
@@ -172,6 +174,9 @@ export function WorkoutScreen({
                 exerciseId={id}
                 date={date}
                 finished={finished}
+                open={openId === id}
+                onToggle={() => setOpenId(openId === id ? null : id)}
+                onDone={() => { const nx = ids[idx + 1]; if (openId === id) setOpenId(nx ?? null); }}
                 superOn={supers.has(id) && idx < ids.length - 1}
                 onSuper={idx < ids.length - 1 && workout ? () => toggleSuper(date, id) : undefined}
                 onOpen={() => onOpenExercise(id)}
@@ -303,6 +308,9 @@ function ExerciseCard({
   exerciseId,
   date,
   finished,
+  open,
+  onToggle,
+  onDone,
   onOpen,
   onSwap,
   onUp,
@@ -311,6 +319,9 @@ function ExerciseCard({
   exerciseId: string;
   date: string;
   finished: boolean;
+  open: boolean;
+  onToggle: () => void;
+  onDone: () => void;
   onOpen: () => void;
   onSwap: () => void;
   onUp?: () => void;
@@ -436,6 +447,34 @@ function ExerciseCard({
   const doneCount = rows.filter((r) => r.done).length;
   const allDone = rows.length > 0 && doneCount === rows.length;
   let workIdx = -1;
+  // коли всі підходи відмічено, одразу відкриваємо наступну вправу
+  const wasDone = useRef(allDone);
+  useEffect(() => {
+    if (allDone && !wasDone.current) onDone();
+    wasDone.current = allDone;
+  }, [allDone]);
+
+  if (!open) {
+    const work = rows.filter((r) => !r.warm);
+    const wDone = work.filter((r) => r.done).length;
+    return (
+      <Tap onPress={onToggle} accessibilityRole="button" accessibilityLabel={tr("{0}, розгорнути", ex.name)}
+        style={[st.mini, allDone && { borderColor: alpha(colors.up, 0.4) }]}>
+        <View style={st.miniThumb}><ExerciseThumb ex={ex} width={56} /></View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[st.exGroup, { color: g.color }]}>{g.name}</Text>
+          <Text style={st.miniName} numberOfLines={1}>{ex.name}</Text>
+          <Text style={st.miniSub} numberOfLines={1}>
+            {allDone ? tr("зроблено") + ' · ' + fmtSets(work.map((r) => ({ weight: r.weight, reps: r.reps })) as any, ex.timed)
+              : wDone > 0 ? tr("{0} з {1} підходів", wDone, work.length)
+              : past.length > 0 ? tr("Минулого разу") + ': ' + fmtSets(past[0].sets, ex.timed)
+              : target ? tr("{0} підх. × {1} повт.", target.sets, target.reps) : tr("Ще не робив")}
+          </Text>
+        </View>
+        {allDone ? <Icon name="check" size={20} color={colors.up} stroke={3} /> : <Icon name="down" size={18} color={colors.faint} />}
+      </Tap>
+    );
+  }
 
   return (
     <Card style={[st.card, allDone && { borderColor: alpha(colors.up, 0.4) }]}>
@@ -447,6 +486,9 @@ function ExerciseCard({
           {notes[exerciseId] ? <Text style={st.exNote} numberOfLines={2}>{notes[exerciseId]}</Text> : null}
         </View>
         {allDone ? <Text style={st.doneTag}>{tr("готово")}</Text> : <Icon name="right" size={18} color={colors.faint} />}
+      </Tap>
+      <Tap onPress={onToggle} hitSlop={8} style={st.collapse} accessibilityRole="button" accessibilityLabel={tr("Згорнути")}>
+        <Icon name="up" size={16} color={colors.faint} />
       </Tap>
 
       {past.length > 0 ? (
@@ -503,7 +545,7 @@ function ExerciseCard({
               accessibilityRole="button"
               accessibilityLabel={r.kind === 'drop' ? tr("Дроп-сет. Натисни, щоб змінити тип") : r.kind === 'fail' ? tr("До відмови. Натисни, щоб змінити тип") : tr("Звичайний підхід. Натисни, щоб змінити тип")}
             >
-              <Text style={[st.idx, r.warm && { color: colors.gold }, r.kind === 'drop' && { color: '#5AC8FA' }, r.kind === 'fail' && { color: colors.down }]}>
+              <Text style={[st.idx, r.warm && { color: colors.gold }, r.kind === 'drop' && { color: '#D9764A' }, r.kind === 'fail' && { color: colors.down }]}>
                 {r.warm ? tr("Р") : r.kind === 'drop' ? tr("Д") : r.kind === 'fail' ? tr("В") : workIdx + 1}
               </Text>
             </Tap>
@@ -559,7 +601,7 @@ function ExerciseCard({
         </View>
       ) : (
         <>
-        {!finished && rows.some((r) => !r.warm) && !rows.some((r) => r.kind) ? (
+        {!finished && rows.some((r) => !r.warm) && !rows.some((r) => r.kind) && doneCount === 0 ? (
           <Text style={st.kindHint}>{tr("Тап по номеру підходу позначає дроп-сет (Д) або підхід до відмови (В).")}</Text>
         ) : null}
         {!finished ? (
@@ -673,6 +715,11 @@ const st = StyleSheet.create({
 
   cards: { gap: 12, paddingHorizontal: 16, marginTop: 18 },
   card: { paddingVertical: 16, paddingHorizontal: 14, borderRadius: 22 },
+  mini: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  miniThumb: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden', backgroundColor: '#EFE4CC' },
+  miniName: { color: colors.ink, fontSize: 16, fontWeight: '700', marginTop: 1 },
+  miniSub: { color: colors.muted, fontSize: 13, marginTop: 2 },
+  collapse: { position: 'absolute', top: 6, right: 8, padding: 4, opacity: 0.7 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2, paddingRight: 2 },
   plate: { width: 5, alignSelf: 'stretch', borderRadius: 3, minHeight: 26 },
   exName: { color: colors.ink, fontFamily: fonts.display, fontSize: 18, lineHeight: 22, letterSpacing: -0.4, marginTop: 2 },

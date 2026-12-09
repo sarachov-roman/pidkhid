@@ -69,7 +69,7 @@ export const defaultTemplates: DayTemplate[] = [
     id: 'd2',
     short: tr("День 2"),
     name: tr("Ноги + плечі"),
-    color: '#FFFFFF',
+    color: '#EFE4CC',
     blocks: [
       {
         title: tr("Ноги"),
@@ -85,7 +85,7 @@ export const defaultTemplates: DayTemplate[] = [
     id: 'd3',
     short: tr("День 3"),
     name: tr("Низ грудей + глибина спини"),
-    color: '#3DD9FF',
+    color: '#D9764A',
     blocks: [
       { title: tr("Низ грудей"), ids: ['bench', 'decline', 'dips', 'chest-press', 'hammer-chest', 'smith-bench', 'db-bench', 'crossover', 'pec-deck', 'flyes', 'db-pullover', 'pushups'] },
       { title: tr("Глибина спини і трапеція"), ids: ['bb-row', 't-bar-row', 'cable-row', 'hammer-row', 'machine-row', 'chest-row', 'cable-row-wide', 'db-row', 'deadlift', 'bb-shrug', 'db-shrug'] },
@@ -125,13 +125,14 @@ export function isProgram(x: unknown): x is DayTemplate[] {
 }
 
 /** Кольори для днів у редакторі програми */
-export const programColors = ['#D8B25A', '#FFFFFF', '#3DD9FF', '#FF4D3D', '#B4A2FF', '#8E8E93', '#FFB020'];
+export const programColors = ['#D8B25A', '#EFE4CC', '#D9764A', '#9DB06A', '#B07BC0', '#8E8E93', '#B9824A'];
 
 /** Старі кольори з минулих версій → нові */
 const legacy: Record<string, string> = {
-  '#FF9F0A': '#D8B25A', '#FF375F': '#FFFFFF', '#0A84FF': '#3DD9FF', '#30D158': '#FF4D3D', '#BF5AF2': '#B4A2FF', '#64D2FF': '#8E8E93', '#FFD60A': '#FFB020',
-  '#EDB519': '#D8B25A', '#D7332B': '#FFFFFF', '#2160C4': '#3DD9FF', '#33D17A': '#FF4D3D', '#B08CFF': '#B4A2FF', '#FF8A3D': '#D8B25A', '#2EC4D6': '#8E8E93', '#2F8F50': '#FF4D3D',
-  '#D4A84B': '#D8B25A', '#C9784A': '#FFFFFF', '#7FAF8E': '#3DD9FF', '#EDE6D6': '#FF4D3D', '#5E9C9A': '#8E8E93', '#B9A27A': '#B4A2FF', '#8C9A8E': '#8E8E93',
+  '#FF9F0A': '#D8B25A', '#FF375F': '#EFE4CC', '#0A84FF': '#D9764A', '#30D158': '#9DB06A', '#BF5AF2': '#B07BC0', '#64D2FF': '#8E8E93', '#FFD60A': '#B9824A',
+  '#EDB519': '#D8B25A', '#D7332B': '#EFE4CC', '#2160C4': '#D9764A', '#33D17A': '#9DB06A', '#B08CFF': '#B07BC0', '#FF8A3D': '#D8B25A', '#2EC4D6': '#8E8E93', '#2F8F50': '#9DB06A',
+  '#D4A84B': '#D8B25A', '#C9784A': '#EFE4CC', '#7FAF8E': '#D9764A', '#EDE6D6': '#9DB06A', '#5E9C9A': '#8E8E93', '#B9A27A': '#B07BC0', '#8C9A8E': '#8E8E93',
+  '#FFFFFF': '#EFE4CC', '#3DD9FF': '#D9764A', '#FF4D3D': '#9DB06A', '#B4A2FF': '#B07BC0', '#FFB020': '#B9824A',
 };
 
 /** Для днів, що не схожі на жоден із трьох */
