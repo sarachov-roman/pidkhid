@@ -21,7 +21,7 @@ import { fmtW, toT, tr } from '../i18n';
 import { Muscle, muscleName } from '../components/MuscleMap';
 import { MuscleWeek } from '../components/MuscleWeek';
 import { musclesOf } from '../components/ExerciseArt';
-import { MascotBadge } from '../components/ProgressPlus';
+import { RankStrip } from '../components/ProgressPlus';
 import { setProgressFocus } from '../focus';
 
 export type Section = 'calendar' | 'progress' | 'program' | 'settings';
@@ -261,12 +261,10 @@ export function MainScreen({
       </>
     );
     const helloEl = (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={{ flexShrink: 1, minWidth: 0 }}>
-          <Text style={m.date}>{formatDayLong(today)}</Text>
-          <Text style={m.hello}>{myName ? `${hello}, ${myName}` : hello}</Text>
-        </View>
-        {sessions.length ? <MascotBadge onPress={() => { setProgressFocus('ach'); onSection('progress'); }} size={wide ? 54 : 44} /> : null}
+      <View>
+        <Text style={m.date}>{formatDayLong(today)}</Text>
+        <Text style={m.hello}>{myName ? `${hello}, ${myName}` : hello}</Text>
+        {sessions.length ? <RankStrip onPress={() => { setProgressFocus('ach'); onSection('progress'); }} /> : null}
       </View>
     );
     const weekEl = (

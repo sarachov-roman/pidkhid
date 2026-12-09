@@ -4,8 +4,10 @@ import React, { useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card, SectionTitle, Tap } from './ui';
 import { Icon, IconName } from './Icon';
-import { levelOf, rankOf } from './Mascot';
-import { RANK_INFO, RankPath, RankPortrait } from './Legion';
+import { levelOf, rankOf, UNLOCKS } from './Mascot';
+import { RANK_INFO, RankPath, RankPortrait, rankN } from './Legion';
+import { RankUp } from './RankUp';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { dayTemplates } from '../data/templates';
 import { Session, useStore } from '../store';
 import { alpha, colors, fonts } from '../theme';
@@ -388,6 +390,7 @@ export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolea
   const { list, months, k } = useAchData();
   const [sel, setSel] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  const [up, setUp] = useState(false);
   const lv = levelOf(k);
   const maxedOf = (a: Ach) => (a.tiers ? a.tier === a.tiers.length : a.done);
   const near = list.filter((a) => !a.secret && !maxedOf(a) && a.need > 0).sort((a, b) => b.have / b.need - a.have / a.need).slice(0, wide ? 6 : 4);
@@ -441,7 +444,7 @@ export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolea
       <SectionTitle hint={`${k} ${pts(k)}`} style={flat ? { paddingHorizontal: 0 } : undefined}>{tr("Досягнення")}</SectionTitle>
       <Card style={[st.card, flat && st.flat]}>
         <View style={[st.hero, wide && { flexDirection: 'row', alignItems: 'center' }]}>
-          <View style={st.mascotBox}><RankPortrait k={k} size={wide ? 200 : 176} /></View>
+          <Tap onPress={() => lv.n && setUp(true)} style={st.mascotBox} accessibilityRole="button" accessibilityLabel={tr("Мій ранг")}><RankPortrait k={k} size={wide ? 200 : 176} /></Tap>
           <View style={{ flex: 1, gap: 6, alignSelf: 'stretch', justifyContent: 'center' }}>
             <Text style={st.lvlCap}>{lv.n ? RANK_INFO[lv.n - 1].latin : tr("Старт")}</Text>
             <Text style={st.lvlName}>{lv.n ? rankOf(lv.n) : tr("Новобранець")}</Text>
@@ -454,6 +457,7 @@ export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolea
         </View>
 
         <RankPath k={k} />
+        {up ? <RankUp k={k} replay onClose={() => setUp(false)} /> : null}
 
         <MonthChallenge months={months} wide={wide} />
 
@@ -497,6 +501,63 @@ export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolea
   );
 }
 
+/** Смужка рангу на головному: портрет, ранг, шлях до наступного; тап — до нагород */
+export function RankStrip({ onPress }: { onPress: () => void }) {
+  const { k } = useAchData();
+  const n = rankN(k);
+  const next = UNLOCKS.find((u) => u.at > k) ?? null;
+  const prevAt = [...UNLOCKS].reverse().find((u) => u.at <= k)?.at ?? 0;
+  const left = next ? next.at - k : 0;
+  const pts = (x: number) => (x % 10 === 1 && x % 100 !== 11 ? tr("нагорода") : [2, 3, 4].includes(x % 10) && ![12, 13, 14].includes(x % 100) ? tr("нагороди") : tr("нагород"));
+  return (
+    <Tap onPress={onPress} style={st.strip} accessibilityRole="button" accessibilityLabel={tr("Досягнення: рівень {0}", n)}>
+      <RankPortrait k={k} size={86} numeral={false} />
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text style={st.stripCap}>{tr("Твій ранг")} · {n} / 10</Text>
+        <Text style={st.stripName} numberOfLines={1}>{n ? rankOf(n) : tr("Новобранець")}</Text>
+        {next ? (
+          <>
+            <View style={st.stripTrack}><View style={[st.stripFill, { width: `${Math.max(5, ((k - prevAt) / (next.at - prevAt)) * 100)}%` }]} /></View>
+            <Text style={st.stripNext} numberOfLines={1}>{tr("До {0}", rankOf(n + 1))} · {tr("ще {0} {1}", left, pts(left))}</Text>
+          </>
+        ) : (
+          <Text style={st.stripNext}>{tr("Ти на вершині. Ave, Caesar!")}</Text>
+        )}
+      </View>
+      <Icon name="right" size={18} color={colors.muted} />
+    </Tap>
+  );
+}
+
+const SEEN = 'virtus:rank-seen';
+/** Показує екран нового рангу один раз, коли ранг виріс; у перший запуск мовчки запам'ятовує поточний */
+export function RankUpGate() {
+  const { k } = useAchData();
+  const n = rankN(k);
+  const [show, setShow] = useState(false);
+  const ready = React.useRef(false);
+  const seen = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    AsyncStorage.getItem(SEEN).then((v) => {
+      if (!live) return;
+      seen.current = v === null ? null : Number(v);
+      ready.current = true;
+      if (seen.current === null || n < seen.current) { seen.current = n; AsyncStorage.setItem(SEEN, String(n)).catch(() => {}); }
+      else if (n > seen.current) setShow(true);
+    }).catch(() => { ready.current = true; });
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  React.useEffect(() => {
+    if (!ready.current || seen.current === null) return;
+    if (n > seen.current) setShow(true);
+    else if (n < seen.current) { seen.current = n; AsyncStorage.setItem(SEEN, String(n)).catch(() => {}); }
+  }, [n]);
+  if (!show) return null;
+  return <RankUp k={k} onClose={() => { seen.current = n; AsyncStorage.setItem(SEEN, String(n)).catch(() => {}); setShow(false); }} />;
+}
+
 /** Портрет Цезаря на головному: рамка за рангом, тап — до досягнень */
 export function MascotBadge({ onPress, size = 58 }: { onPress: () => void; size?: number }) {
   const { list, k } = useAchData();
@@ -523,6 +584,12 @@ const st = StyleSheet.create({
   catHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 },
   catName: { color: colors.ink, fontSize: 13, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6 },
   catN: { color: colors.faint, fontSize: 12, fontWeight: '700' },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, paddingVertical: 8, paddingLeft: 6, paddingRight: 14, borderRadius: 22, backgroundColor: alpha(colors.accent, 0.07), borderWidth: 1, borderColor: alpha(colors.accent, 0.28) },
+  stripCap: { color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' },
+  stripName: { color: colors.ink, fontFamily: fonts.display, fontSize: 24, lineHeight: 28, textTransform: 'uppercase' },
+  stripTrack: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceHi, overflow: 'hidden', marginTop: 2 },
+  stripFill: { height: '100%', borderRadius: 3, backgroundColor: colors.accent },
+  stripNext: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   mBadge: { alignItems: 'center', justifyContent: 'center', shadowColor: colors.accent, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } },
   mLvl: { position: 'absolute', bottom: -6, alignSelf: 'center', minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg },
   mLvlText: { color: '#1A1408', fontSize: 10, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.5 },

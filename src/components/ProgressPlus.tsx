@@ -381,7 +381,7 @@ export function YearCard({ flat }: { flat?: boolean }) {
   );
 }
 
-export { AchievementsCard, MascotBadge, useAchievements } from './Achievements';
+export { AchievementsCard, MascotBadge, RankStrip, useAchievements } from './Achievements';
 
 const st = StyleSheet.create({
   card: { marginHorizontal: 16, padding: 16 },

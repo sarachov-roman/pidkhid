@@ -1,6 +1,6 @@
 // Шлях до Цезаря: портрет з рамкою, що росте з рангом, і драбина з десяти рангів
-import React, { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, Line, RadialGradient, Stop } from 'react-native-svg';
 import { Icon } from './Icon';
 import { Tap } from './ui';
@@ -31,6 +31,7 @@ export const RANK_INFO: { latin: string; desc: string; perk: string }[] = [
 
 export const rankN = (k: number) => UNLOCKS.filter((u) => k >= u.at).length;
 const ringOf = (n: number) => (n >= 7 ? GOLD : n >= 4 ? SILVER : n >= 1 ? BRONZE : null);
+const CW = 84;
 const pts = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? tr("нагорода") : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? tr("нагороди") : tr("нагород"));
 
 /** Портрет Цезаря в рамці, яка міняється з рангом: бронза → срібло → золото → пурпур → сяйво */
@@ -92,6 +93,7 @@ export function RankPortrait({ k, size = 160, numeral = true }: { k: number; siz
 export function RankPath({ k }: { k: number }) {
   const n = rankN(k);
   const [open, setOpen] = useState(false);
+  const scroller = useRef<any>(null);
   const left = (i: number) => Math.max(0, UNLOCKS[i].at - k);
   const rows = RANKS.map((_, i) => i).reverse();
   return (
@@ -100,20 +102,31 @@ export function RankPath({ k }: { k: number }) {
         <Text style={st.pathTitle}>{tr("Шлях до Цезаря")}</Text>
         <Text style={st.pathHint}>{n} / 10</Text>
       </View>
-      <View style={st.map}>
+      <ScrollView
+        ref={scroller}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        onContentSizeChange={() => scroller.current?.scrollTo({ x: Math.max(0, n * CW - CW * 2.4), animated: false })}
+        contentContainerStyle={{ paddingVertical: 4 }}
+      >
         {RANKS.map((_, i) => {
-          const got = n >= i + 1, cur = n === i + 1;
+          const got = n >= i + 1, cur = n === i + 1, nxt = n === i;
           const col = ringOf(i + 1) ?? GOLD;
           return (
-            <React.Fragment key={i}>
-              {i > 0 ? <View style={[st.link, n >= i + 1 && { backgroundColor: GOLD }]} /> : null}
-              <View style={[st.node, got && { backgroundColor: col, borderColor: col }, cur && st.nodeCur, i === 9 && !got && { borderColor: PURPLE }]}>
-                <Text style={[st.nodeTxt, got && { color: '#1A1408' }]}>{ROMAN[i + 1]}</Text>
+            <View key={i} style={{ width: CW, alignItems: 'center' }}>
+              {i > 0 ? <View style={[st.seg, { left: 0, right: '50%' }, n >= i + 1 && { backgroundColor: GOLD }]} /> : null}
+              {i < 9 ? <View style={[st.seg, { left: '50%', right: 0 }, n >= i + 2 && { backgroundColor: GOLD }]} /> : null}
+              <View style={[st.node, got && { backgroundColor: col, borderColor: col }, cur && st.nodeCur, nxt && { borderColor: GOLD, borderStyle: 'dashed' }, i === 9 && !got && !nxt && { borderColor: PURPLE }]}>
+                {got && !cur ? <Icon name="check" size={14} color="#1A1408" /> : <Text style={[st.nodeTxt, cur && { color: '#1A1408' }]}>{ROMAN[i + 1]}</Text>}
               </View>
-            </React.Fragment>
+              <Text style={[st.nodeName, got && { color: colors.ink }, cur && { color: GOLD }]} numberOfLines={1}>{tr(RANKS[i])}</Text>
+              <Text style={[st.nodeSub, cur && { color: GOLD }, nxt && { color: colors.ink }]} numberOfLines={1}>
+                {cur ? tr("ти тут") : got ? tr("пройдено") : nxt ? tr("ще {0}", left(n)) : tr("від {0}", UNLOCKS[i].at)}
+              </Text>
+            </View>
           );
         })}
-      </View>
+      </ScrollView>
       {n < 10 ? (
         <Text style={st.next}>
           {tr("Наступний ранг: {0}", rankOf(n + 1))} · {tr("ще {0} {1}", left(n), pts(left(n)))}
@@ -164,11 +177,12 @@ const st = StyleSheet.create({
   pathHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 },
   pathTitle: { color: colors.ink, fontSize: 13, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6 },
   pathHint: { color: colors.faint, fontSize: 12, fontWeight: '700' },
-  map: { flexDirection: 'row', alignItems: 'center' },
-  link: { flex: 1, height: 3, backgroundColor: alpha(colors.ink, 0.14) },
-  node: { width: 25, height: 25, borderRadius: 13, borderWidth: 2, borderColor: alpha(colors.ink, 0.25), alignItems: 'center', justifyContent: 'center' },
-  nodeCur: { transform: [{ scale: 1.28 }], shadowColor: GOLD, shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
-  nodeTxt: { color: colors.muted, fontSize: 8, fontWeight: '900' },
+  seg: { position: 'absolute', top: 20, height: 3, backgroundColor: alpha(colors.ink, 0.14) },
+  nodeName: { color: colors.muted, fontFamily: fonts.display, fontSize: 13, textTransform: 'uppercase', marginTop: 8 },
+  nodeSub: { color: colors.faint, fontSize: 11, fontWeight: '700', marginTop: 2 },
+  node: { width: 28, height: 28, marginTop: 6, borderRadius: 14, borderWidth: 2, borderColor: alpha(colors.ink, 0.25), alignItems: 'center', justifyContent: 'center' },
+  nodeCur: { transform: [{ scale: 1.35 }], shadowColor: GOLD, shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
+  nodeTxt: { color: colors.muted, fontSize: 9, fontWeight: '900' },
   next: { color: colors.ink, fontSize: 14, fontWeight: '600', marginTop: 14 },
   toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.surfaceHi },
   toggleTxt: { color: colors.ink, fontSize: 14, fontWeight: '700' },
@@ -184,3 +198,17 @@ const st = StyleSheet.create({
   track: { height: 8, borderRadius: 4, backgroundColor: colors.surfaceHi, overflow: 'hidden', marginTop: 6 },
   fill: { height: '100%', borderRadius: 4, backgroundColor: colors.accent },
 });
+
+/** Десять крапок шляху: пройдені залиті, поточна більша */
+export function RankDots({ k, size = 14 }: { k: number; size?: number }) {
+  const n = rankN(k);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: size * 0.55 }}>
+      {RANKS.map((_, i) => {
+        const got = n >= i + 1, cur = n === i + 1;
+        const col = ringOf(i + 1) ?? GOLD;
+        return <View key={i} style={{ width: cur ? size * 1.5 : size, height: cur ? size * 1.5 : size, borderRadius: size, backgroundColor: got ? col : 'transparent', borderWidth: 2, borderColor: got ? col : i === 9 ? PURPLE : alpha(colors.ink, 0.3) }} />;
+      })}
+    </View>
+  );
+}

@@ -389,6 +389,95 @@ async function drawWorkoutParchment(d: WorkoutCardData, who?: string): Promise<H
   return c;
 }
 
+export type RankCardData = { n: number; kicker: string; name: string; latin: string; desc: string; perk: string; road: string; roman: string };
+
+/** Картка нового рангу для сторіс: Цезар на пергаменті, ранг, шлях з десяти крапок */
+export async function drawRankCard(d: RankCardData, who?: string): Promise<HTMLCanvasElement> {
+  try {
+    await Promise.all(['800 100px PDisplay', '700 40px PBody', '500 40px PBody'].map((f) => (document as any).fonts?.load(f, 'Аа0')));
+  } catch { /* без шрифту теж намалюємо */ }
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+  const D = (w: number, px: number) => `${w} ${px}px PDisplay, -apple-system, system-ui, sans-serif`;
+  const B = (w: number, px: number) => `${w} ${px}px PBody, -apple-system, system-ui, sans-serif`;
+  const X = 90;
+  await caesarBg(ctx, 980);
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = B(700, 30);
+  ctx.fillStyle = P_MUTED;
+  ctx.textAlign = 'right';
+  if (who) ctx.fillText(fit(ctx, who, 460), W - X, 124);
+  ctx.textAlign = 'left';
+  ctx.font = B(800, 34);
+  ctx.fillStyle = P_RED;
+  ctx.fillText(d.kicker.toUpperCase(), X, 196);
+  const nm = d.name.toUpperCase();
+  fitPx(ctx, nm, W - 2 * X, 190, (px) => D(800, px));
+  ctx.fillStyle = P_INK;
+  ctx.fillText(nm, X - 6, 400);
+  ctx.font = `italic 700 50px ${'PBody, Georgia, serif'}`;
+  ctx.fillStyle = P_RED;
+  ctx.fillText(d.latin, X, 470);
+
+  // великий римський знак рангу на панелі
+  ctx.font = D(800, 230);
+  ctx.fillStyle = goldFill(ctx, X, 1210);
+  fitPx(ctx, d.roman, 360, 230, (px) => D(800, px));
+  ctx.fillText(d.roman, X - 4, 1210);
+  ctx.font = B(700, 34);
+  ctx.fillStyle = L_INK;
+  // опис у два рядки
+  const words = d.desc.split(' ');
+  const lines: string[] = [];
+  let cur = '';
+  const maxW = W - 2 * X;
+  ctx.font = B(700, 36);
+  for (const w of words) {
+    const t = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, X, 1290 + i * 48));
+  ctx.font = B(800, 32);
+  ctx.fillStyle = GOLD;
+  ctx.fillText(fit(ctx, `✓ ${d.perk}`, W - 2 * X), X, 1450);
+
+  // шлях з десяти крапок
+  const y = 1580;
+  const x0 = X + 22;
+  const x1 = W - X - 22;
+  const step = (x1 - x0) / 9;
+  ctx.fillStyle = 'rgba(243,234,219,0.18)';
+  ctx.fillRect(x0, y - 2, x1 - x0, 4);
+  ctx.fillStyle = GOLD;
+  ctx.fillRect(x0, y - 2, step * (d.n - 1), 4);
+  const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  ctx.textAlign = 'center';
+  for (let i = 0; i < 10; i++) {
+    const x = x0 + i * step;
+    const got = d.n >= i + 1;
+    const now = d.n === i + 1;
+    const r = now ? 26 : 19;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = got ? GOLD : '#0C0A07';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = got ? GOLD : i === 9 ? '#8A3A78' : 'rgba(243,234,219,0.35)';
+    ctx.stroke();
+    ctx.font = D(800, now ? 20 : 15);
+    ctx.fillStyle = got ? '#1A1408' : L_MUTED;
+    ctx.fillText(romans[i], x, y + (now ? 7 : 5));
+  }
+  ctx.textAlign = 'left';
+  ctx.font = B(700, 30);
+  ctx.fillStyle = L_MUTED;
+  ctx.fillText(d.road, X, 1690);
+  return c;
+}
+
 export type WorkoutCardData = {
   kicker: string;
   title: string;
