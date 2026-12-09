@@ -112,6 +112,66 @@ async function drawWordmark(ctx: CanvasRenderingContext2D, x: number, y: number,
   }
 }
 
+const P_INK = '#17120B';
+const P_RED = '#8E1512';
+const P_MUTED = '#5A4A32';
+const GOLD = '#D8B25A';
+const L_INK = '#F3EADB';
+const L_MUTED = '#B5A98F';
+
+async function loadAsset(m: any): Promise<HTMLImageElement | null> {
+  try {
+    const src = typeof m === 'string' ? m : m?.uri ?? m?.default ?? '';
+    const img = new Image();
+    await new Promise<void>((ok, bad) => { img.onload = () => ok(); img.onerror = () => bad(); img.src = src; });
+    return img;
+  } catch { return null; }
+}
+
+/** Тло карток: Цезар на пергаменті, знизу темна панель під цифри і смуга з назвою */
+async function caesarBg(ctx: CanvasRenderingContext2D, panelTop: number) {
+  ctx.fillStyle = '#E2C58C';
+  ctx.fillRect(0, 0, W, H);
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const img = await loadAsset(require('../assets/caesar-card.jpg'));
+  if (img) ctx.drawImage(img, 0, 0, W, (W * img.height) / img.width);
+  const g = ctx.createLinearGradient(0, panelTop - 170, 0, panelTop + 40);
+  g.addColorStop(0, 'rgba(12,10,7,0)');
+  g.addColorStop(1, 'rgba(12,10,7,0.97)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, panelTop - 170, W, 211);
+  ctx.fillStyle = 'rgba(12,10,7,0.97)';
+  ctx.fillRect(0, panelTop + 40, W, H - panelTop - 40);
+  ctx.fillStyle = '#070503';
+  ctx.fillRect(0, H - 112, W, 112);
+  ctx.fillStyle = GOLD;
+  ctx.fillRect(0, H - 112, W, 3);
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const wm = await loadAsset(require('../assets/wordmark.png'));
+  if (wm) {
+    const h = 58;
+    const w = (h * wm.width) / wm.height;
+    ctx.drawImage(wm, (W - w) / 2, H - 112 + 29, w, h);
+  }
+}
+
+/** Найбільший кегль, з яким напис влазить у ширину */
+function fitPx(ctx: CanvasRenderingContext2D, text: string, max: number, px: number, mk: (px: number) => string) {
+  for (; px > 60; px -= 6) {
+    ctx.font = mk(px);
+    if (ctx.measureText(text).width <= max) break;
+  }
+  ctx.font = mk(px);
+  return px;
+}
+
+function goldFill(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  const g = ctx.createLinearGradient(x, y - 200, x + 520, y);
+  g.addColorStop(0, '#F1DDA0');
+  g.addColorStop(1, GOLD);
+  return g;
+}
+
 export async function drawMonthCard(s: MonthStats, who?: string): Promise<HTMLCanvasElement> {
   try {
     await Promise.all(['800 100px PDisplay', '700 40px PDisplaySemi', '700 40px PBody', '500 40px PBody'].map((f) => (document as any).fonts?.load(f, 'Аа0')));
@@ -124,126 +184,207 @@ export async function drawMonthCard(s: MonthStats, who?: string): Promise<HTMLCa
   const B = (w: number, px: number) => `${w} ${px}px PBody, -apple-system, system-ui, sans-serif`;
   const X = 90;
 
-  ctx.fillStyle = BG;
-  ctx.fillRect(0, 0, W, H);
-  glow(ctx, 980, 120, 900, hexRgb('#D8B25A'), 0.16);
-  glow(ctx, 60, 1500, 900, hexRgb('#FFFFFF'), 0.05);
-  
+  await caesarBg(ctx, 1000);
   ctx.textBaseline = 'alphabetic';
 
-  // Шапка
-  ctx.font = D(800, 54);
-  await drawWordmark(ctx, X, 106, 48);
-  ctx.font = B(700, 32);
-  ctx.fillStyle = MUTED;
+  // Угорі на пергаменті: місяць і рік
+  ctx.font = B(700, 30);
+  ctx.fillStyle = P_MUTED;
   ctx.textAlign = 'right';
-  ctx.fillText(who ? fit(ctx, who, 460) : tr("Підсумок місяця"), W - X, 148);
+  ctx.fillText(who ? fit(ctx, who, 460) : tr("Підсумок місяця"), W - X, 124);
   ctx.textAlign = 'left';
+  const mName = monthName(s.year, s.month).toUpperCase();
+  fitPx(ctx, mName, W - 2 * X, 168, (px) => D(800, px));
+  ctx.fillStyle = P_INK;
+  ctx.fillText(mName, X - 6, 300);
+  ctx.font = D(800, 76);
+  ctx.fillStyle = P_RED;
+  ctx.fillText(String(s.year), X, 392);
 
-  // Місяць
-  ctx.font = D(800, 150);
-  ctx.fillStyle = INK;
-  ctx.fillText(fit(ctx, monthName(s.year, s.month), W - 2 * X), X - 6, 380);
-  ctx.font = D(800, 64);
-  ctx.fillStyle = FAINT;
-  ctx.fillText(String(s.year), X, 460);
-
-  // Тоннаж
+  // Панель: тоннаж ліворуч, календар праворуч
+  const cell = 50;
+  const gap = 8;
+  const calW = 7 * cell + 6 * gap;
+  const gx = W - X - calW;
   const tons = num(Math.round(toT(s.tons) * 10) / 10);
-  ctx.font = D(800, 290);
-  const g = ctx.createLinearGradient(X, 560, X + 760, 820);
-  g.addColorStop(0, '#D8B25A');
-  g.addColorStop(1, '#B8F000');
-  ctx.fillStyle = g;
-  ctx.fillText(tons, X - 10, 800);
+  const unit = tUnit();
+  const leftW = gx - X - 40;
+  ctx.font = D(800, 56);
+  const uw = ctx.measureText(unit).width;
+  fitPx(ctx, tons, leftW - uw - 14, 190, (px) => D(800, px));
+  ctx.fillStyle = goldFill(ctx, X, 1250);
+  ctx.fillText(tons, X - 6, 1250);
   const tw = ctx.measureText(tons).width;
-  ctx.font = D(800, 72);
-  ctx.fillStyle = INK;
-  ctx.fillText(tUnit(), X + tw + 14, 800);
-  ctx.font = B(700, 38);
-  ctx.fillStyle = MUTED;
-  ctx.fillText(tr("піднято за місяць"), X, 866);
+  ctx.font = D(800, 56);
+  ctx.fillStyle = L_INK;
+  ctx.fillText(unit, X + tw + 8, 1250);
+  ctx.font = B(700, 32);
+  ctx.fillStyle = L_MUTED;
+  ctx.fillText(tr("піднято за місяць"), X, 1304);
   if (s.prevTons > 0) {
     const d = Math.round(((s.tons - s.prevTons) / s.prevTons) * 100);
-    ctx.font = B(800, 38);
-    ctx.fillStyle = d >= 0 ? '#D8B25A' : '#FF453A';
-    ctx.fillText(tr("{0}{1}% проти минулого місяця", d >= 0 ? '+' : '−', Math.abs(d)), X, 922);
+    ctx.font = B(800, 30);
+    ctx.fillStyle = d >= 0 ? GOLD : '#FF6A5A';
+    const line = tr("{0}{1}% проти минулого місяця", d >= 0 ? '+' : '−', Math.abs(d));
+    const cut = line.lastIndexOf(' ', Math.floor(line.length * 0.62));
+    if (ctx.measureText(line).width > leftW && cut > 0) {
+      ctx.fillText(line.slice(0, cut), X, 1356);
+      ctx.fillText(line.slice(cut + 1), X, 1396);
+    } else ctx.fillText(line, X, 1356);
   }
 
-  // Ліворуч: цифри, праворуч: календар
-  const top = 1030;
-  const stats: [string, string][] = [
-    [String(s.workouts), pluralTr(s.workouts, 'тренування', 'тренування', 'тренувань')],
-    [String(s.sets), pluralTr(s.sets, 'підхід', 'підходи', 'підходів')],
-    [String(s.prCount), pluralTr(s.prCount, 'рекорд', 'рекорди', 'рекордів')],
-  ];
-  stats.forEach(([n, l], i) => {
-    const y = top + 90 + i * 150;
-    ctx.font = D(800, 96);
-    ctx.fillStyle = i === 2 ? '#D8B25A' : INK;
-    ctx.fillText(n, X, y);
-    ctx.font = B(700, 32);
-    ctx.fillStyle = MUTED;
-    ctx.fillText(tr(l), X, y + 46);
-  });
-
-  const cell = 62;
-  const gap = 10;
-  const gx = W - X - (7 * cell + 6 * gap);
+  const top = 1076;
   const first = new Date(s.year, s.month, 1);
   const lead = (first.getDay() + 6) % 7;
   const nDays = new Date(s.year, s.month + 1, 0).getDate();
   const colorOf = new Map(s.days.map((d) => [d.date, d.color]));
   const wk = prefs.lang === 'en' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['П', 'В', 'С', 'Ч', 'П', 'С', 'Н'];
-  ctx.font = B(700, 26);
+  ctx.font = B(700, 22);
   ctx.textAlign = 'center';
-  wk.forEach((l, i) => { ctx.fillStyle = FAINT; ctx.fillText(l, gx + i * (cell + gap) + cell / 2, top + 30); });
+  wk.forEach((l, i) => { ctx.fillStyle = L_MUTED; ctx.fillText(l, gx + i * (cell + gap) + cell / 2, top + 22); });
   for (let d = 1; d <= nDays; d++) {
     const idx = lead + d - 1;
     const x = gx + (idx % 7) * (cell + gap);
-    const y = top + 56 + Math.floor(idx / 7) * (cell + gap);
+    const y = top + 40 + Math.floor(idx / 7) * (cell + gap);
     const key = `${s.ym}-${String(d).padStart(2, '0')}`;
     const col = colorOf.get(key);
-    rr(ctx, x, y, cell, cell, 16);
-    if (col) {
-      ctx.fillStyle = col.startsWith('#') ? col : '#888';
-      ctx.fill();
-    } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.fill();
-    }
-    ctx.font = D(800, 24);
-    ctx.fillStyle = col ? '#0B0B10' : FAINT;
-    ctx.fillText(String(d), x + cell / 2, y + cell / 2 + 9);
+    rr(ctx, x, y, cell, cell, 13);
+    ctx.fillStyle = col ? GOLD : 'rgba(243,234,219,0.07)';
+    ctx.fill();
+    ctx.font = D(800, 21);
+    ctx.fillStyle = col ? '#120E08' : 'rgba(243,234,219,0.34)';
+    ctx.fillText(String(d), x + cell / 2, y + cell / 2 + 8);
   }
   ctx.textAlign = 'left';
 
+  // Цифри в ряд
+  const stats: [string, string][] = [
+    [String(s.workouts), pluralTr(s.workouts, 'тренування', 'тренування', 'тренувань')],
+    [String(s.sets), pluralTr(s.sets, 'підхід', 'підходи', 'підходів')],
+    [String(s.prCount), pluralTr(s.prCount, 'рекорд', 'рекорди', 'рекордів')],
+  ];
+  const cw = (W - 2 * X) / 3;
+  stats.forEach(([n, l], i) => {
+    ctx.font = D(800, 88);
+    ctx.fillStyle = i === 2 ? GOLD : L_INK;
+    ctx.fillText(n, X + i * cw, 1560);
+    ctx.font = B(700, 28);
+    ctx.fillStyle = L_MUTED;
+    ctx.fillText(tr(l), X + i * cw, 1602);
+  });
+  ctx.fillStyle = 'rgba(216,178,90,0.28)';
+  ctx.fillRect(X, 1636, W - 2 * X, 2);
+
   // Рекорди
-  let y = 1560;
   if (s.records.length) {
-    ctx.font = D(800, 44);
-    ctx.fillStyle = INK;
-    ctx.fillText(tr("Найважчі рекорди"), X, y);
-    y += 30;
-    for (const r of s.records) {
-      y += 70;
-      ctx.font = B(700, 36);
-      ctx.fillStyle = MUTED;
+    ctx.font = B(800, 24);
+    ctx.fillStyle = GOLD;
+    ctx.fillText(tr("Найважчі рекорди").toUpperCase(), X, 1682);
+    s.records.slice(0, 2).forEach((r, i) => {
+      const y = 1734 + i * 54;
       const val = `${fmtW(r.value)} ${wUnit()}`;
-      ctx.font = D(800, 44);
+      ctx.font = D(800, 40);
       const vw = ctx.measureText(val).width;
-      ctx.fillStyle = '#D8B25A';
+      ctx.fillStyle = GOLD;
       ctx.textAlign = 'right';
       ctx.fillText(val, W - X, y);
       ctx.textAlign = 'left';
-      ctx.font = B(700, 36);
-      ctx.fillStyle = INK;
+      ctx.font = B(700, 32);
+      ctx.fillStyle = L_INK;
       ctx.fillText(fit(ctx, r.name, W - 2 * X - vw - 40), X, y);
-    }
+    });
   } else if (s.topExercise) {
-    ctx.font = B(700, 34);
-    ctx.fillStyle = MUTED;
-    ctx.fillText(tr("Найчастіше: {0}", fit(ctx, s.topExercise, 700)), X, y);
+    ctx.font = B(700, 32);
+    ctx.fillStyle = L_MUTED;
+    ctx.fillText(tr("Найчастіше: {0}", fit(ctx, s.topExercise, 700)), X, 1720);
+  }
+  return c;
+}
+
+/** Картка тренування: Цезар на пергаменті, цифри на темній панелі */
+async function drawWorkoutParchment(d: WorkoutCardData, who?: string): Promise<HTMLCanvasElement> {
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+  const D = (w: number, px: number) => `${w} ${px}px PDisplay, -apple-system, system-ui, sans-serif`;
+  const B = (w: number, px: number) => `${w} ${px}px PBody, -apple-system, system-ui, sans-serif`;
+  const X = 90;
+  await caesarBg(ctx, 940);
+  ctx.textBaseline = 'alphabetic';
+
+  ctx.font = B(700, 30);
+  ctx.fillStyle = P_MUTED;
+  ctx.textAlign = 'right';
+  ctx.fillText(who ? fit(ctx, `${who} · ${d.date}`, 700) : d.date, W - X, 124);
+  ctx.textAlign = 'left';
+  ctx.font = B(800, 36);
+  ctx.fillStyle = P_RED;
+  ctx.fillText(fit(ctx, d.kicker.toUpperCase(), W - 2 * X), X, 222);
+  ctx.font = D(800, 96);
+  ctx.fillStyle = P_INK;
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of d.title.toUpperCase().split(' ')) {
+    const t = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(t).width > W - 2 * X && cur) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  lines.slice(0, 2).forEach((l, i) => ctx.fillText(fit(ctx, l, W - 2 * X), X - 4, 326 + i * 100));
+
+  const tons = num(Math.round(toT(d.kg / 1000) * 10) / 10);
+  const unit = tUnit();
+  ctx.font = D(800, 64);
+  const uw = ctx.measureText(unit).width;
+  fitPx(ctx, tons, W - 2 * X - uw - 16, 220, (px) => D(800, px));
+  ctx.fillStyle = goldFill(ctx, X, 1170);
+  ctx.fillText(tons, X - 8, 1170);
+  const tw = ctx.measureText(tons).width;
+  ctx.font = D(800, 64);
+  ctx.fillStyle = L_INK;
+  ctx.fillText(unit, X + tw + 12, 1170);
+  ctx.font = B(700, 34);
+  ctx.fillStyle = L_MUTED;
+  ctx.fillText(fit(ctx, d.like ? `${tr("піднято за тренування")} · ${d.like}` : tr("піднято за тренування"), W - 2 * X), X, 1224);
+
+  const stats: [string, string, string][] = [
+    ...(d.duration ? [[d.duration, tr("тривалість"), L_INK] as [string, string, string]] : []),
+    [String(d.sets), pluralTr(d.sets, 'підхід', 'підходи', 'підходів'), L_INK],
+    [String(d.records), pluralTr(d.records, 'рекорд', 'рекорди', 'рекордів'), GOLD],
+  ];
+  const cw = (W - 2 * X) / stats.length;
+  stats.forEach(([n, l, cl], i) => {
+    ctx.font = D(800, 76);
+    ctx.fillStyle = cl;
+    ctx.fillText(fit(ctx, n, cw - 20), X + i * cw, 1356);
+    ctx.font = B(700, 28);
+    ctx.fillStyle = L_MUTED;
+    ctx.fillText(tr(l), X + i * cw, 1398);
+  });
+  ctx.fillStyle = 'rgba(216,178,90,0.28)';
+  ctx.fillRect(X, 1432, W - 2 * X, 2);
+
+  const rows = 5;
+  const more = d.items.length > rows;
+  const shown = d.items.slice(0, more ? rows - 1 : rows);
+  let y = 1494;
+  shown.forEach((it) => {
+    ctx.font = B(500, 28);
+    ctx.fillStyle = it.pr ? GOLD : L_MUTED;
+    const sets = fit(ctx, it.sets, 380);
+    const sw = ctx.measureText(sets).width;
+    ctx.textAlign = 'right';
+    ctx.fillText(sets, W - X, y);
+    ctx.textAlign = 'left';
+    ctx.font = B(700, 32);
+    ctx.fillStyle = L_INK;
+    ctx.fillText(fit(ctx, (it.pr ? '★ ' : '') + it.name, W - 2 * X - sw - 30), X, y);
+    y += 68;
+  });
+  if (more) {
+    ctx.font = B(700, 28);
+    ctx.fillStyle = L_MUTED;
+    ctx.fillText(tr("і ще {0}", d.items.length - shown.length), X, y);
   }
   return c;
 }
@@ -269,6 +410,7 @@ export async function drawWorkoutCard(d: WorkoutCardData, who?: string): Promise
   try {
     await Promise.all(['800 100px PDisplay', '700 40px PBody', '500 40px PBody'].map((f) => (document as any).fonts?.load(f, 'Аа0')));
   } catch { /* без шрифту теж намалюємо */ }
+  if (!d.transparent) return drawWorkoutParchment(d, who);
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -328,7 +470,7 @@ export async function drawWorkoutCard(d: WorkoutCardData, who?: string): Promise
   ctx.font = D(800, 230);
   const g = ctx.createLinearGradient(X, y - 200, X + 700, y);
   g.addColorStop(0, '#D8B25A');
-  g.addColorStop(1, '#B8F000');
+  g.addColorStop(1, '#F1DDA0');
   ctx.fillStyle = g;
   ctx.fillText(tons, X - 8, y);
   const tw = ctx.measureText(tons).width;

@@ -64,7 +64,7 @@ export function gradOf(c: string): [string, string] {
 }
 
 /** Фірмовий перелив */
-export const BRAND: [string, string] = ['#D8B25A', '#B8F000'];
+export const BRAND: [string, string] = ['#D8B25A', '#F1DDA0'];
 
 let gn = 0;
 /** М'яке кругле сяйво кольору (без різких країв), кладеться під вміст картки */
