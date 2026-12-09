@@ -21,10 +21,10 @@ echo "3/4 Готую вікно програми (Electron)..."
 cd desktop
 [ -d node_modules ] || npm install --no-audit --no-fund || fail "npm install у desktop"
 rm -rf out
-npx electron-packager . "NextSet" --platform=darwin --arch="$(uname -m | sed 's/x86_64/x64/')" \
+npx electron-packager . "Caesar Gym" --platform=darwin --arch="$(uname -m | sed 's/x86_64/x64/')" \
   --icon=icon.icns --app-bundle-id=local.pidkhid.app --app-version=1.0.0 \
   --ignore='^/out' --ignore='^/fix-paths\.js' --out=out --overwrite >/tmp/pidkhid-pack.log 2>&1 || { tail -30 /tmp/pidkhid-pack.log; fail "electron-packager"; }
-APP="$(ls -d out/*/NextSet.app | head -1)"
+APP="$(ls -d out/*/Caesar\ Gym.app | head -1)"
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1
 
 echo "4/4 Встановлюю..."
@@ -33,9 +33,9 @@ osascript -e 'tell application id "local.pidkhid.app" to quit' >/dev/null 2>&1; 
 DEST="$HOME/Applications"
 [ -w "$DEST" ] || DEST="$HOME/Applications"
 mkdir -p "$DEST"
-rm -rf "$DEST/Підхід.app" "$DEST/NextSet.app"
+rm -rf "$DEST/Підхід.app" "$DEST/Caesar Gym.app"
 cp -R "$APP" "$DEST/" || fail "не вдалося скопіювати в $DEST"
 echo
 echo "Готово: $DEST/NextSet.app"
-open "$DEST/NextSet.app"
+open "$DEST/Caesar Gym.app"
 sleep 2

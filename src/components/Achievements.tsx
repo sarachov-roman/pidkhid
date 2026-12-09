@@ -1,7 +1,7 @@
 // Досягнення 2.0: рівні медалей (бронза → діамант), клуби млинців на штанзі,
 // щомісячний персональний виклик (як в Apple Fitness), секретні нагороди і Качок, що росте.
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card, SectionTitle, Tap } from './ui';
 import { Icon, IconName } from './Icon';
 import { levelOf, Mascot, rankOf, UNLOCKS } from './Mascot';
@@ -440,7 +440,12 @@ export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolea
       <SectionTitle hint={`${k} ${pts(k)}`} style={flat ? { paddingHorizontal: 0 } : undefined}>{tr("Досягнення")}</SectionTitle>
       <Card style={[st.card, flat && st.flat]}>
         <View style={[st.hero, wide && { flexDirection: 'row', alignItems: 'center' }]}>
-          <View style={st.mascotBox}><Mascot k={k} size={wide ? 190 : 170} /></View>
+          <View style={st.mascotBox}>
+            <View style={[st.caesar, { width: wide ? 190 : 170, height: wide ? 190 : 170, borderRadius: 95 }]}>
+              <Image source={require('../../assets/caesar.jpg')} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Caesar" />
+            </View>
+            <View style={st.caesarSign}><Mascot k={k} size={72} /></View>
+          </View>
           <View style={{ flex: 1, gap: 6, alignSelf: 'stretch', justifyContent: 'center' }}>
             <Text style={st.lvlCap}>{tr("Твій знак легіону")}</Text>
             <Text style={st.lvlName}>{lv.n ? rankOf(lv.n) : tr("Новобранець")}</Text>
@@ -540,6 +545,8 @@ const st = StyleSheet.create({
   stageAt: { color: colors.faint, fontSize: 9, fontWeight: '700' },
   hero: { gap: 16, alignItems: 'center', paddingBottom: 16, marginBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   mascotBox: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  caesar: { overflow: 'hidden', borderWidth: 3, borderColor: colors.accent, backgroundColor: '#E2C58C' },
+  caesarSign: { position: 'absolute', right: -6, bottom: -10 },
   lvlCap: { color: colors.accent, fontSize: 12, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
   lvlName: { color: colors.ink, fontFamily: fonts.display, fontSize: 30, lineHeight: 34, textTransform: 'uppercase' },
   stages: { gap: 8, paddingTop: 8 },
