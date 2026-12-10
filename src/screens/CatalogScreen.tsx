@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { FlatList, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { musclesOf } from '../components/ExerciseArt';
+import { CAESAR_BG, musclesOf } from '../components/ExerciseArt';
 import { bestSide, MuscleMap } from '../components/MuscleMap';
 import { Header, Tap } from '../components/ui';
 import { CAESAR } from '../data/exerciseCaesar';
@@ -119,7 +119,7 @@ function ExerciseTile({ ex, width, onPress }: { ex: Exercise; width: number; onP
   const mu = musclesOf(ex);
   return (
     <Tap onPress={onPress} style={[st.tile, { width }]} accessibilityRole="button" accessibilityLabel={ex.name}>
-      <View style={[st.pic, { height: width - 2 }, !!caesar && { backgroundColor: '#EFE4CC' }]}>
+      <View style={[st.pic, { height: width - 2 }, !!caesar && { backgroundColor: CAESAR_BG }]}>
         {pic ? <Image source={pic} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
           : <MuscleMap primary={mu.p} secondary={mu.s} color={g.color} height={width - 24} side={bestSide(mu.p)} legend={false} light />}
       </View>

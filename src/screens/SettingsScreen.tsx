@@ -3,6 +3,7 @@ import { Platform, ScrollView, Share, StyleSheet, Text, TextInput, View, Linking
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Avatar } from '../components/Avatar';
+import { AvatarPicker } from '../components/AvatarPicker';
 import { Button, Card, Header, SectionTitle, Tap } from '../components/ui';
 import { templateById } from '../data/templates';
 import { useStore } from '../store';
@@ -52,7 +53,7 @@ export function SettingsScreen({ onBack, onAccount, onData, onCatalog }: { onBac
 
         <SectionTitle hint={acc.user ? tr("увійшов") : tr("для синхронізації й тренера")}>{tr("Акаунт")}</SectionTitle>
         <Tap onPress={onAccount} style={st.accRow} accessibilityRole="button">
-          <Avatar name={acc.profile?.display_name || acc.user?.email || '?'} uri={acc.profile?.avatar} seed={acc.user?.id ?? 'me'} size={48} />
+          <Avatar name={acc.profile?.display_name || acc.user?.email || '?'} uri={acc.profile?.avatar ?? settings.avatar} seed={acc.user?.id ?? 'me'} size={48} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={st.accName} numberOfLines={acc.user ? 1 : 2}>
               {acc.user ? acc.profile?.display_name || acc.user.email : tr("Увійти або створити акаунт")}
@@ -140,6 +141,15 @@ export function SettingsScreen({ onBack, onAccount, onData, onCatalog }: { onBac
 
         <SectionTitle>{tr("Про тебе")}</SectionTitle>
         <View style={st.list}>
+          <Row icon="user" label={tr("Аватар")} right={<Avatar name={acc.profile?.display_name || tr("Я")} uri={acc.profile?.avatar ?? settings.avatar} seed={acc.user?.id ?? 'me'} size={28} />} open={open === 'avatar'} onPress={() => flip('avatar')}>
+            <AvatarPicker
+              current={acc.profile?.avatar ?? settings.avatar}
+              onPick={async (img) => {
+                setSettings({ avatar: img ?? undefined });
+                return acc.user ? await acc.setAvatar(img) : null;
+              }}
+            />
+          </Row>
           <Row icon="user" label={tr("Зріст")} value={settings.heightCm ? `${num(toL(settings.heightCm))} ${lUnit()}` : tr("не вказано")} open={open === 'height'} onPress={() => flip('height')}>
             <View style={st.inRow}>
               <TextInput

@@ -254,7 +254,7 @@ export function MainScreen({
             <Image source={require('../../assets/wordmark.png')} style={m.wordmark} accessibilityLabel="Virtus" />
           </View>
           <Tap onPress={() => onSection('settings')} accessibilityLabel={tr("Налаштування й акаунт")}>
-            <Avatar name={profile?.display_name || tr("Я")} uri={profile?.avatar} seed={profile?.id ?? 'me'} size={36} />
+            <Avatar name={profile?.display_name || tr("Я")} uri={profile?.avatar ?? settings.avatar} seed={profile?.id ?? 'me'} size={36} />
           </Tap>
         </View>
 

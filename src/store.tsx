@@ -84,6 +84,8 @@ export type Settings = {
   barKg?: number;
   /** Стать: лише для нормативів сили */
   sex?: 'm' | 'f';
+  /** Аватар на цьому пристрої (data URL); з акаунтом головним є фото профілю */
+  avatar?: string;
 };
 
 export type Data = {
@@ -212,6 +214,7 @@ export function migrate(raw: any): Data {
       remindAfter: Number.isFinite(st.remindAfter) ? st.remindAfter : 2,
       barKg: Number.isFinite(st.barKg) && st.barKg > 0 ? st.barKg : 20,
       sex: st.sex === 'f' ? 'f' : st.sex === 'm' ? 'm' : undefined,
+      avatar: typeof st.avatar === 'string' && st.avatar.startsWith('data:image/') ? st.avatar : undefined,
     },
     photos: Array.isArray(raw?.photos) ? raw.photos.filter((x: any) => x && typeof x.uri === 'string' && typeof x.date === 'string') : [],
     photosDeleted: Array.isArray(raw?.photosDeleted) ? raw.photosDeleted.filter((x: any) => typeof x === 'string').slice(-500) : [],

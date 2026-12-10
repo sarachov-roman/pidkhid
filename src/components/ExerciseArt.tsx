@@ -3,7 +3,7 @@ import { Animated, Image, Platform, StyleSheet, Text, View } from 'react-native'
 import type { Exercise } from '../data/exercises';
 import { animOf, extraOf, musclesOfId, packOf, photosOf } from '../data/exerciseMedia';
 import { howTo } from '../data/exerciseInfo';
-import { CAESAR } from '../data/exerciseCaesar';
+import { CAESAR, CAESAR_RATIO } from '../data/exerciseCaesar';
 import { colors, groupById } from '../theme';
 import { bestSide, MuscleMap, musclesOfGroup } from './MuscleMap';
 import { Tap } from './ui';
@@ -12,6 +12,8 @@ import { tr } from '../i18n';
 export const musclesOf = (ex: Exercise) => musclesOfId(ex.id) ?? musclesOfGroup(ex.group);
 
 const PAPER = '#FFFFFF';
+/** Тло пергаменту на картинках із Цезарем: ним заливаємо поля навколо */
+export const CAESAR_BG = '#D99A3E';
 
 /** Малюнок вправи: два кадри руху по черзі на білому тлі; для своїх вправ — схема м'язів */
 export function ExerciseArt({ ex, radius = 22 }: { ex: Exercise; radius?: number }) {
@@ -34,7 +36,7 @@ export function ExerciseArt({ ex, radius = 22 }: { ex: Exercise; radius?: number
   // наша картинка з Цезарем, якщо вона вже є, замінює чужу анімацію
   if (CAESAR[ex.id]) {
     return (
-      <View style={[st.paper, st.caesar, { borderRadius: radius }]} accessibilityRole="image" accessibilityLabel={tr("Як виконувати: {0}", ex.name)}>
+      <View style={[st.paper, st.caesar, { borderRadius: radius, aspectRatio: CAESAR_RATIO[ex.id] ?? 1 }, (CAESAR_RATIO[ex.id] ?? 1) < 0.9 && st.tall]} accessibilityRole="image" accessibilityLabel={tr("Як виконувати: {0}", ex.name)}>
         <Image source={CAESAR[ex.id]} style={st.img} resizeMode="contain" />
       </View>
     );
@@ -84,8 +86,8 @@ export function ExerciseThumb({ ex, width = 56, animated = false }: { ex: Exerci
   const h = Math.round((width * 3) / 4);
   if (CAESAR[ex.id]) {
     return (
-      <View style={[st.thumb, { width, height: width, overflow: 'hidden', borderRadius: Math.max(10, Math.round(width * 0.18)) }]}>
-        <Image source={CAESAR[ex.id]} style={st.img} resizeMode="cover" />
+      <View style={[st.thumb, { width, height: width, overflow: 'hidden', backgroundColor: CAESAR_BG, borderRadius: Math.max(10, Math.round(width * 0.18)) }]}>
+        <Image source={CAESAR[ex.id]} style={st.img} resizeMode="contain" />
       </View>
     );
   }
@@ -169,7 +171,9 @@ export function ExerciseMuscles({ ex }: { ex: Exercise }) {
 }
 
 const st = StyleSheet.create({
-  caesar: { backgroundColor: '#EFE4CC', aspectRatio: 1, width: '100%', overflow: 'hidden' },
+  // вертикальну картинку обмежуємо по висоті, щоб техніка під нею не тікала з екрана
+  tall: { width: 420 * 0.66, maxWidth: '100%', alignSelf: 'center' },
+  caesar: { backgroundColor: CAESAR_BG, width: '100%', overflow: 'hidden' },
   paper: { width: '100%', maxWidth: 520, alignSelf: 'center', aspectRatio: 4 / 3, backgroundColor: PAPER, overflow: 'hidden' },
   img: { width: '100%', height: '100%' },
   paused: { position: 'absolute', right: 12, bottom: 10, color: '#8A8A93', fontSize: 12, fontWeight: '700' },

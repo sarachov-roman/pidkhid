@@ -28,7 +28,7 @@ for (const [n, ids] of Object.entries(SHEETS)) {
   });
   console.log(`аркуш ${n}: ${ids.length} картинок`);
 }
-const have = fs.readdirSync(out).filter((f) => f.endsWith('.jpg')).sort();
-fs.writeFileSync(path.join(root, 'src/data/exerciseCaesar.ts'),
-  `// Картинки вправ із Цезарем. Файл пише tools/caesar-exercises.mjs — руками не міняти.\nexport const CAESAR: Record<string, number> = {\n${have.map((f) => `  '${f.slice(0, -4)}': require('../../assets/ex-caesar/${f}'),\n`).join('')}};\n`);
-console.log(`разом у застосунку: ${have.length}`);
+// спільний список картинок пише import-caesar.py; порожній архів лише перечитує теку
+const empty = path.join(os.tmpdir(), 'caesar-empty.zip');
+fs.writeFileSync(empty, Buffer.from('504b0506000000000000000000000000000000000000', 'hex'));
+console.log(execFileSync('python3', ['-I', path.join(root, 'tools/import-caesar.py'), empty]).toString());
