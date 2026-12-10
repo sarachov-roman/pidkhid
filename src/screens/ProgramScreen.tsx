@@ -18,6 +18,7 @@ import { equipOf } from '../data/exerciseInfo';
 
 type Sugg = { text: string; up: boolean };
 const presetIds = new Set(presetExercises.map((e) => e.id));
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
 /** Що спробувати наступного разу, з того, як пройшов минулий */
 export function suggest(s: Session, timed = false, dumbbell = false): Sugg {
@@ -113,52 +114,68 @@ export function ProgramScreen({
           </Tap>
         ) : (<>
         <Text style={[p2.title, phone && q.title]}>{tr("Мої дні")}</Text>
-        <Text style={[p2.lead, phone && q.lead]}>{program && fromCoach ? tr("Програма від тренера. ") : ''}{tr("Обери день: побачиш, як пройшов минулий раз і що робити наступного.")}</Text>
+        {program && fromCoach ? <Text style={[p2.lead, phone && q.lead]}>{tr("Програма від тренера. ")}</Text> : null}
         </>)}
         <View style={[p2.cols, phone && q.cols]}>
           {/* Список днів */}
           {(!phone || !opened) && <View style={[p2.list, phone && q.list]}>
             <View style={[p2.prog, (mode === 'catalog' || editing) && { borderColor: colors.line }]}>
-              <Text style={p2.listCap}>{tr("Програма")}</Text>
-              <Text style={p2.progName}>{curProg ? curProg.name : programName || tr("Моя програма")}</Text>
-              <Text style={p2.progTag}>{curProg ? curProg.tagline : tr("{0}, складена під себе", countOf(dayTemplates.length, 'день', 'дні', 'днів'))}</Text>
-              <View style={p2.progBtns}>
-                <Tap onPress={() => { setBlank(false); setMode('catalog'); if (phone) open(); }} style={[p2.progBtn, mode === 'catalog' && p2.progBtnOn]} accessibilityRole="button" accessibilityState={{ selected: mode === 'catalog' }}>
-                  <Icon name="layers" size={15} color={colors.ink} />
-                  <Text style={p2.progBtnText}>{tr("Змінити програму")}</Text>
-                </Tap>
-                <Tap onPress={() => { setBlank(false); setMode('edit'); if (phone) open(); }} style={[p2.progBtn, editing && !blank && p2.progBtnOn]} accessibilityRole="button" accessibilityState={{ selected: editing && !blank }}>
-                  <Icon name="sliders" size={15} color={colors.ink} />
-                  <Text style={p2.progBtnText}>{tr("Редагувати")}</Text>
-                </Tap>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={p2.progCap}>{tr("Програма")} · {countOf(days.length, 'день', 'дні', 'днів')}</Text>
+                <Text style={p2.progName} numberOfLines={2}>{curProg ? curProg.name : programName || tr("Моя програма")}</Text>
               </View>
+              <Tap onPress={() => { setBlank(false); setMode('edit'); if (phone) open(); }} style={[p2.progIcon, editing && !blank && p2.progBtnOn]} accessibilityRole="button" accessibilityLabel={tr("Редагувати")} accessibilityState={{ selected: editing && !blank }}>
+                <Icon name="sliders" size={17} color={colors.ink} />
+              </Tap>
+              <Tap onPress={() => { setBlank(false); setMode('catalog'); if (phone) open(); }} style={[p2.progBtn, mode === 'catalog' && p2.progBtnOn]} accessibilityRole="button" accessibilityState={{ selected: mode === 'catalog' }}>
+                <Text style={p2.progBtnText}>{tr("Змінити")}</Text>
+              </Tap>
             </View>
-            <Text style={[p2.listCap, { marginTop: 8 }]}>{tr("Дні програми")}</Text>
-            {days.map((x) => {
-              const on = mode === 'day' && x.t.id === t.id;
+            {days.map((x, xi) => {
+              const on = !phone && mode === 'day' && x.t.id === t.id;
+              const isNext = x.t.id === nextId;
+              const ids = (x.lastSessions.length ? x.lastSessions.map((ss) => ss.exerciseId) : x.t.blocks.map((bb) => bb.ids[0])).filter((id, i2, arr) => id && arr.indexOf(id) === i2);
+              const exs = ids.map((id) => exerciseById(id)).filter((e): e is NonNullable<typeof e> => !!e);
+              const meta = [
+                countOf(exs.length, 'вправа', 'вправи', 'вправ'),
+                x.avgMin ? tr("≈ {0} хв", x.avgMin) : null,
+                x.count ? relativeDay(x.last!.date) : tr("ще не було"),
+              ].filter(Boolean).join(' · ');
+              const fg = textOn(gradOf(colors.accent)[0]);
               return (
-                <Tap key={x.t.id} onPress={() => { setMode('day'); setSel(x.t.id); if (phone) open(); }} style={[p2.item, on && { backgroundColor: colors.surfaceHi, borderColor: alpha(x.t.color, 0.6) }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
-                  <Text style={[p2.bigNum, { color: x.t.color }]}>{x.t.short.replace(/\D+/g, '') || '•'}</Text>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <View style={p2.itemTop}>
-                      <Text style={p2.itemName} numberOfLines={2}>{x.t.name}</Text>
-                      {x.t.id === nextId ? <View style={p2.next}><Text style={p2.nextText}>{tr("далі")}</Text></View> : null}
+                <Tap key={x.t.id} onPress={() => { setMode('day'); setSel(x.t.id); if (phone) open(); }} style={[p2.day, isNext && p2.dayNext, on && { backgroundColor: colors.surfaceHi, borderColor: alpha(colors.accent, 0.7) }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+                  {isNext ? <SoftGlow color={colors.accent} cx="100%" cy="0%" r="90%" opacity={0.22} /> : null}
+                  <View style={p2.dayTop}>
+                    <Text style={[p2.roman, isNext && { color: colors.accent }]}>{ROMAN[xi] ?? String(xi + 1)}</Text>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      {isNext ? <Text style={p2.nextCap}>{todayW ? tr("Сьогодні в роботі") : tr("Далі за колом")}</Text> : null}
+                      <Text style={p2.dayName} numberOfLines={2}>{x.t.name}</Text>
+                      <Text style={p2.dayMeta} numberOfLines={1}>{meta}</Text>
                     </View>
-                    <Text style={p2.itemMeta} numberOfLines={1}>
-                      {x.count ? tr("{0}, востаннє {1}", countOf(x.count, 'раз', 'рази', 'разів'), relativeDay(x.last!.date)) : tr("ще не було")}
-                    </Text>
+                    {isNext ? null : <Icon name="right" size={18} color={colors.faint} />}
                   </View>
+                  <View style={p2.thumbs}>
+                    {exs.slice(0, phone ? 5 : 4).map((e) => <View key={e.id} style={p2.thumb}><ExerciseThumb ex={e} width={phone ? 50 : 46} /></View>)}
+                    {exs.length > (phone ? 5 : 4) ? <Text style={p2.thumbMore}>+{exs.length - (phone ? 5 : 4)}</Text> : null}
+                  </View>
+                  {isNext && phone ? (
+                    <Tap onPress={() => start(x.t)} style={p2.dayStart} accessibilityRole="button">
+                      <Grad colors={gradOf(colors.accent)} angle="right" style={StyleSheet.absoluteFill} />
+                      <Text style={[p2.dayStartText, { color: fg }]}>{todayW ? tr("Відкрити сьогодні") : tr("Почати тренування")}</Text>
+                      <Icon name="right" size={17} color={fg} />
+                    </Tap>
+                  ) : null}
                 </Tap>
               );
             })}
 
-            <Text style={[p2.listCap, { marginTop: 14 }]}>{tr("Інші варіанти")}</Text>
-            <Tap onPress={() => start(freeDay)} style={p2.item} accessibilityRole="button">
-              <Text style={[p2.bigNum, { color: colors.muted }]}>+</Text>
+            <Tap onPress={() => start(freeDay)} style={[p2.item, { marginTop: 6 }]} accessibilityRole="button">
+              <View style={p2.freeIcon}><Icon name="plus" size={18} color={colors.ink} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={p2.itemName}>{tr("Вільне тренування")}</Text>
                 <Text style={p2.itemFocus} numberOfLines={1}>{tr("Без плану: вправи вибираєш сам")}</Text>
               </View>
+              <Icon name="right" size={18} color={colors.faint} />
             </Tap>
           </View>}
 
@@ -250,6 +267,10 @@ export function ProgramScreen({
                   <Text style={[p2.startText, { color: btnFg }]}>{todayW ? tr("Відкрити сьогодні") : tr("Почати цей день")}</Text>
                   <Icon name="right" size={17} color={btnFg} />
                 </Tap>
+                <Tap onPress={() => { setBlank(false); setMode('edit'); }} style={[p2.editDay, phone && { alignSelf: 'stretch' }]} accessibilityRole="button">
+                  <Icon name="sliders" size={15} color={colors.ink} />
+                  <Text style={p2.progBtnText}>{tr("Змінити вправи")}</Text>
+                </Tap>
               </View>
               <View style={[p2.kpis, phone && q.kpis]}>
                 <Kpi n={String(d.count)} l={d.count ? tr("{0} зроблено", countOf(d.count, 'раз', 'рази', 'разів').replace(/^\d+\s/, '')) : tr("ще не було")} />
@@ -302,7 +323,7 @@ export function ProgramScreen({
 
             <View style={[p2.card, phone && q.card]}>
               <View style={[p2.cardHead, phone && q.cardHead]}>
-                <Text style={p2.cardTitle}>{tr("Вправи дня")}</Text>
+                <Text style={p2.cardTitle}>{t.blocks.every((b) => b.ids.length === 1) ? tr("Вправи дня") : tr("Вправи на вибір")}</Text>
                 <Text style={p2.cardHint}>{tr("спробував")}{' '}{tried}{' '}{tr("з")}{' '}{planned.length}</Text>
               </View>
               {t.blocks.every((b) => b.ids.length === 1) ? (
@@ -490,7 +511,7 @@ const st = StyleSheet.create({
   moreText: { color: colors.accent, fontSize: 13, fontWeight: '700' },
   dayTop: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 22 },
   kicker: { color: colors.muted, fontSize: 13 },
-  name: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 24, letterSpacing: 0.3, lineHeight: 24, marginTop: 2 },
+  name: { color: colors.ink, fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -0.8, marginTop: 6 },
   startBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 40, paddingHorizontal: 18, borderRadius: 20, backgroundColor: colors.ink },
   startText: { fontFamily: fonts.display, fontSize: 14 },
   stats: { flexDirection: 'row', flexWrap: 'wrap' },
@@ -528,12 +549,28 @@ function Kpi({ n, l, sub }: { n: string; l: string; sub?: { text: string; color:
 }
 
 const p2 = StyleSheet.create({
+  progCap: { color: colors.faint, fontSize: 11, fontWeight: '800', letterSpacing: 1.1, textTransform: 'uppercase' },
+  progIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHi, borderWidth: 1, borderColor: 'transparent' },
+  day: { padding: 16, borderRadius: 24, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair, gap: 14, overflow: 'hidden' },
+  dayNext: { borderColor: alpha(colors.accent, 0.55), backgroundColor: alpha(colors.accent, 0.05) },
+  dayTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  roman: { width: 40, textAlign: 'center', color: colors.muted, fontFamily: fonts.display, fontSize: 28, lineHeight: 32 },
+  nextCap: { color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 1.1, textTransform: 'uppercase', marginBottom: 3 },
+  dayName: { color: colors.ink, fontSize: 17, lineHeight: 22, fontWeight: '800', letterSpacing: -0.2 },
+  dayMeta: { color: colors.muted, fontSize: 13, fontWeight: '600', marginTop: 3 },
+  thumbs: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  thumb: { borderRadius: 12, overflow: 'hidden' },
+  thumbMore: { color: colors.muted, fontSize: 13, fontWeight: '800', marginLeft: 2 },
+  dayStart: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 26, overflow: 'hidden' },
+  dayStartText: { fontSize: 16, fontWeight: '800' },
+  freeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHi },
+  editDay: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 52, paddingHorizontal: 18, borderRadius: 26, backgroundColor: colors.surfaceHi },
   title: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 40, lineHeight: 46, letterSpacing: 0.3 },
   lead: { color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 6, maxWidth: 640 },
   cols: { flexDirection: 'row', gap: 20, marginTop: 24, alignItems: 'flex-start' },
-  list: { width: 320, gap: 10 },
-  prog: { padding: 18, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair, marginBottom: 6 },
-  progName: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 26, lineHeight: 32, letterSpacing: 0.3, marginTop: 6, marginLeft: 6 },
+  list: { width: 360, gap: 10 },
+  prog: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 14, paddingLeft: 18, paddingRight: 12, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair, marginBottom: 4 },
+  progName: { color: colors.ink, fontSize: 20, lineHeight: 25, fontWeight: '800', letterSpacing: -0.3, marginTop: 2 },
   progTag: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 2, marginLeft: 6 },
   flat: { borderRadius: 18, backgroundColor: colors.surface, overflow: 'hidden' },
   flatRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingHorizontal: 14 },
@@ -542,10 +579,10 @@ const p2 = StyleSheet.create({
   flatName: { color: colors.ink, fontSize: 15, fontWeight: '700' },
   flatMeta: { color: colors.muted, fontSize: 13, marginTop: 2 },
   progBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  progBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 38, paddingHorizontal: 14, borderRadius: 13, backgroundColor: colors.surfaceHi, borderWidth: 1, borderColor: 'transparent' },
+  progBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: colors.surfaceHi, borderWidth: 1, borderColor: 'transparent' },
   progBtnOn: { borderColor: 'rgba(255,255,255,0.35)' },
   own: { flexDirection: 'row', alignItems: 'center', gap: 20, padding: 26, borderRadius: 28, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: alpha(colors.accent, 0.45) },
-  ownTitle: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 28, letterSpacing: 0.3 },
+  ownTitle: { color: colors.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
   ownText: { color: colors.muted, fontSize: 15, lineHeight: 21, maxWidth: 460 },
   ownBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, paddingHorizontal: 24, borderRadius: 25, overflow: 'hidden' },
   ownBtnText: { color: '#000', fontSize: 15, fontWeight: '800' },
@@ -553,7 +590,7 @@ const p2 = StyleSheet.create({
   progGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   progCard: { flexBasis: '47%', flexGrow: 1, minHeight: 320 },
   progCardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  progCardName: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 24, letterSpacing: 0.3, flexShrink: 1 },
+  progCardName: { color: colors.ink, fontSize: 21, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 },
   perWeek: { height: 24, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.surfaceHi },
   perWeekText: { color: colors.muted, fontSize: 12, fontWeight: '700' },
   progAbout: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 10 },
@@ -583,19 +620,19 @@ const p2 = StyleSheet.create({
   head: {
     borderRadius: 28, padding: 28, overflow: 'hidden', backgroundColor: '#121218', borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)',
   },
-  headTop: { flexDirection: 'row', alignItems: 'center', gap: 20 },
+  headTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   kicker: { color: colors.muted, fontSize: 14, fontWeight: '600' },
-  name: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 36, lineHeight: 42, letterSpacing: 0.3, marginTop: 6 },
+  name: { color: colors.ink, fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -0.8, marginTop: 6 },
   start: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 24, borderRadius: 26, overflow: 'hidden' },
   startText: { fontFamily: fonts.displaySemi, fontSize: 15, letterSpacing: -0.2 },
   kpis: { flexDirection: 'row', gap: 10, marginTop: 24 },
   kpi: { flex: 1, paddingVertical: 4 },
-  kpiN: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 22, lineHeight: 28, letterSpacing: 0.3 },
+  kpiN: { color: colors.ink, fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.4 },
   kpiL: { color: colors.muted, fontSize: 13, fontWeight: '500', marginTop: 2 },
   kpiSub: { fontSize: 12, fontWeight: '700', marginTop: 6 },
   card: { borderRadius: 28, padding: 24, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair },
   cardHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 },
-  cardTitle: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 22, letterSpacing: 0.3 },
+  cardTitle: { color: colors.ink, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 },
   cardHint: { color: colors.faint, fontSize: 13, fontWeight: '600' },
   thead: { flexDirection: 'row', gap: 12, paddingHorizontal: 14, paddingBottom: 10 },
   th: { color: colors.faint, fontSize: 12, fontWeight: '700' },
@@ -626,8 +663,8 @@ const q = StyleSheet.create({
   cols: { flexDirection: 'column', alignItems: 'stretch', gap: 16, marginTop: 18 },
   list: { width: '100%' },
   head: { padding: 20, borderRadius: 24 },
-  headTop: { flexDirection: 'column', alignItems: 'stretch', gap: 16 },
-  name: { fontSize: 26, lineHeight: 31 },
+  headTop: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
+  name: { fontSize: 24, lineHeight: 29 },
   focus: { fontSize: 14 },
   start: { justifyContent: 'center' },
   kpis: { flexWrap: 'wrap', rowGap: 14, marginTop: 18 },
@@ -635,7 +672,7 @@ const q = StyleSheet.create({
   card: { padding: 18, borderRadius: 22 },
   cardHead: { flexDirection: 'column', alignItems: 'flex-start', gap: 4 },
   thead: { display: 'none' },
-  tr: { flexDirection: 'column', alignItems: 'flex-start', height: undefined, paddingVertical: 12, gap: 4, paddingHorizontal: 10 },
+  tr: { flexDirection: 'column', alignItems: 'flex-start', height: 'auto', paddingVertical: 12, gap: 4, paddingHorizontal: 12 },
   blocks: { flexDirection: 'column' },
   block: { flexBasis: 'auto', width: '100%' },
   progGrid: { flexDirection: 'column' },

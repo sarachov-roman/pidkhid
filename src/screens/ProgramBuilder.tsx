@@ -404,11 +404,11 @@ const b = StyleSheet.create({
   wrap: { flex: 1, minWidth: 0, gap: 14, padding: 28, borderRadius: 28, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   wrapPhone: { padding: 14, borderRadius: 22, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   kicker: { color: colors.muted, fontSize: 13, fontWeight: '700' },
-  h1: { color: colors.ink, fontFamily: fonts.display, textTransform: 'uppercase', fontSize: 34, letterSpacing: 0.3, marginTop: -4 },
+  h1: { color: colors.ink, fontWeight: '800', fontSize: 34, letterSpacing: -0.5, marginTop: -4 },
   h1Phone: { fontSize: 27 },
   bigInput: {
     height: 64, borderRadius: 18, backgroundColor: colors.surfaceHi, color: colors.ink, paddingHorizontal: 18,
-    fontFamily: fonts.display, fontSize: 22, flexGrow: 0, flexShrink: 0, flexBasis: 'auto',
+    fontWeight: '800', fontSize: 22, flexGrow: 0, flexShrink: 0, flexBasis: 'auto',
   },
   label: { color: colors.ink, fontSize: 16, fontWeight: '700' },
   counts: { flexDirection: 'row', gap: 8 },
@@ -422,7 +422,7 @@ const b = StyleSheet.create({
   ghost: { height: 50, paddingHorizontal: 18, justifyContent: 'center' },
   ghostText: { color: colors.muted, fontSize: 15, fontWeight: '700' },
   titleInput: {
-    color: colors.ink, fontFamily: fonts.display, fontSize: 32, letterSpacing: -0.6, height: 50, paddingHorizontal: 0,
+    color: colors.ink, fontWeight: '800', fontSize: 32, letterSpacing: -0.6, height: 50, paddingHorizontal: 0,
     borderBottomWidth: 1, borderBottomColor: colors.line, flexGrow: 0, flexShrink: 0, flexBasis: 'auto',
   },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
@@ -436,7 +436,7 @@ const b = StyleSheet.create({
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
   dayInput: {
     flexGrow: 1, flexShrink: 1, flexBasis: 220, height: 48, borderRadius: 14, backgroundColor: colors.surfaceHi, color: colors.ink,
-    paddingHorizontal: 14, fontFamily: fonts.display, fontSize: 17,
+    paddingHorizontal: 14, fontWeight: '800', fontSize: 17,
   },
   swatches: { flexDirection: 'row', gap: 7 },
   swatch: { width: 22, height: 22, borderRadius: 11 },

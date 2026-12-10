@@ -181,7 +181,7 @@ export function SettingsScreen({ onBack, onAccount, onData, onCatalog }: { onBac
           <Row icon="send" label={tr("Написати розробнику")} onPress={() => void writeToDev(acc.user?.email ?? null)} go />
           <Row icon="check" label={tr("Політика конфіденційності")} last onPress={() => void Linking.openURL(PRIVACY_URL)} go />
         </View>
-        <Text style={st.version}>Virtus {APP_VERSION} · {tr("Анімації вправ:")} <Text style={{ textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://gymvisual.com/')} accessibilityRole="link">© Gym visual</Text></Text>
+        <Text style={st.version}>Virtus {APP_VERSION} · {tr("Анімації вправ:")} <Text style={{ textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://gymvisual.com/')} accessibilityRole="link">© Gym visual</Text> · {tr("Малюнки аватарів:")} <Text style={{ textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://game-icons.net/')} accessibilityRole="link">game-icons.net, CC BY 3.0</Text></Text>
       </ScrollView>
     </View>
   );
