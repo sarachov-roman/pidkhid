@@ -9,7 +9,8 @@ import { colors, fonts } from '../theme';
 import { addDays, best1RM, bestReps, computePRs, formatDay, parseNum, relativeDay, toDateKey, volume, weekStart, workSets } from '../utils';
 import { fmtW, isIn, isLb, num, toT, tr, wUnit } from '../i18n';
 
-const LEVELS = ["Початківець", "Новачок", "Середній", "Просунутий", "Еліта"];
+// титули арени: сила відносно ваги тіла, гладіаторська драбина
+const LEVELS = ["Тирон", "Ветеран", "Секундус палус", "Примус палус", "Рудіарій"];
 
 /**
  * Пороги рівнів: розрахунковий максимум, поділений на вагу тіла (для підтягувань: повтори в підході).
@@ -64,7 +65,7 @@ export function LevelsCard({ onOpenExercise, onNeedWeight, style }: { onOpenExer
       ) : null}
       {shown.map((r) => {
         const name = exerciseById(r.id)?.name ?? r.id;
-        const level = r.lvl < 0 ? tr("До початківця") : tr(LEVELS[r.lvl]);
+        const level = r.lvl < 0 ? tr("Новіцій") : tr(LEVELS[r.lvl]);
         const next = r.hi === null ? null : tr(LEVELS[r.lvl + 1]);
         const left = r.hi === null ? 0 : r.hi - r.value;
         return (

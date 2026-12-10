@@ -93,6 +93,9 @@ export function WorkoutScreen({
   const canFinish = date === today && !finished && setsCount > 0;
   const doneIds = new Set(done.map((s) => s.exerciseId));
   // розгорнута одна вправа: перша, де ще не було підходів; решта — компактні рядки
+  // завершення стоїть у кінці списку, а не під пальцем біля галочок; на незакінченому тренуванні перепитуємо
+  const [confirmFinish, setConfirmFinish] = useState(false);
+  const finishNow = () => { rest.stop(); finishWorkout(date); onSummary(); };
   const [openId, setOpenId] = useState<string | null>(() => ids.find((id) => !doneIds.has(id)) ?? ids[0] ?? null);
 
   return (
@@ -103,7 +106,7 @@ export function WorkoutScreen({
         right={done.length > 0 ? <Tap onPress={onSummary} hitSlop={10}><Text style={st.link}>{tr("Підсумок")}</Text></Tap> : null}
       />
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 150, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 110, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
         <View style={st.head}>
           <Text style={st.kicker}>{dayTitle(date)}{t.id === 'free' ? '' : ` · ${t.short}`}</Text>
           <Tap
@@ -270,26 +273,29 @@ export function WorkoutScreen({
             </View>
           )}
         </View>
+        {(canFinish || (finished && done.length > 0)) && (
+          <View style={st.finish}>
+            {!canFinish ? (
+              <Button label={tr("Підсумок тренування")} icon="trophy" color={t.color} onPress={onSummary} />
+            ) : confirmFinish ? (
+              <>
+                <Text style={st.finishAsk}>{tr("Зроблено {0} з {1} вправ. Завершити зараз?", doneIds.size, ids.length)}</Text>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <Button label={tr("Так, завершити")} color={t.color} onPress={finishNow} style={{ flex: 1 }} />
+                  <Button kind="ghost" label={tr("Ще тренуюсь")} onPress={() => setConfirmFinish(false)} style={{ flex: 1 }} />
+                </View>
+              </>
+            ) : (
+              <Button
+                label={tr("Завершити тренування · {0} / {1}", doneIds.size, ids.length)}
+                icon="check"
+                color={t.color}
+                onPress={() => (doneIds.size < ids.length ? setConfirmFinish(true) : finishNow())}
+              />
+            )}
+          </View>
+        )}
       </ScrollView>
-
-      {(canFinish || (finished && done.length > 0)) && (
-        <View style={[st.dock, { paddingBottom: insets.bottom + 12 }]}>
-          {canFinish ? (
-            <Button
-              label={tr("Завершити тренування · {0} / {1}", doneIds.size, ids.length)}
-              icon="check"
-              color={t.color}
-              onPress={() => {
-                rest.stop();
-                finishWorkout(date);
-                onSummary();
-              }}
-            />
-          ) : (
-            <Button label={tr("Підсумок тренування")} icon="trophy" color={t.color} onPress={onSummary} />
-          )}
-        </View>
-      )}
     </View>
   );
 }
@@ -447,6 +453,7 @@ function ExerciseCard({
   const doneCount = rows.filter((r) => r.done).length;
   const allDone = rows.length > 0 && doneCount === rows.length;
   let workIdx = -1;
+  const lastWork = rows.reduce((n, r, i) => (r.warm ? n : i), -1);
   // коли всі підходи відмічено, одразу відкриваємо наступну вправу
   const wasDone = useRef(allDone);
   useEffect(() => {
@@ -528,7 +535,7 @@ function ExerciseCard({
         <View style={{ width: 16 }} />
         <Text style={[st.colText, { width: 64, textAlign: 'center' }]}>{ex.timed ? tr("сек") : tr("повт")}</Text>
         <Text style={[st.colText, { flex: 1, textAlign: 'right', paddingRight: 8 }]}>{tr("було")}</Text>
-        <View style={{ width: 44 }} />
+        <View style={{ width: 52 }} />
       </View>
 
       {rows.map((r, i) => {
@@ -572,10 +579,10 @@ function ExerciseCard({
               accessibilityState={{ checked: r.done }}
               accessibilityLabel={tr("Підхід {0}: {1}", r.warm ? tr("розминки") : workIdx + 1, r.done ? tr("зроблено") : tr("відмітити"))}
             >
-              <Icon name="check" size={22} color={r.done ? colors.bg : colors.faint} stroke={3} />
+              <Icon name="check" size={26} color={r.done ? colors.bg : colors.faint} stroke={3} />
             </Tap>
           </View>
-          {r.done && !r.warm && !ex.timed ? (
+          {r.done && !r.warm && !ex.timed && i === lastWork && (allDone || r.feel) ? (
             <View style={st.feelRow}>
               <Text style={st.feelQ}>{tr("Як далося?")}</Text>
               {([1, 2, 3] as const).map((f) => {
@@ -720,6 +727,8 @@ const st = StyleSheet.create({
   miniName: { color: colors.ink, fontSize: 16, fontWeight: '700', marginTop: 1 },
   miniSub: { color: colors.muted, fontSize: 13, marginTop: 2 },
   collapse: { position: 'absolute', top: 6, right: 8, padding: 4, opacity: 0.7 },
+  finish: { marginHorizontal: 16, marginTop: 22, gap: 12 },
+  finishAsk: { color: colors.ink, fontSize: 15, fontWeight: '700', textAlign: 'center' },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2, paddingRight: 2 },
   plate: { width: 5, alignSelf: 'stretch', borderRadius: 3, minHeight: 26 },
   exName: { color: colors.ink, fontFamily: fonts.display, fontSize: 18, lineHeight: 22, letterSpacing: -0.4, marginTop: 2 },
@@ -731,23 +740,23 @@ const st = StyleSheet.create({
   goalBtn: { color: colors.ink, fontSize: 14, fontWeight: '800' },
   colHead: { flexDirection: 'row', alignItems: 'center', marginTop: 12, paddingHorizontal: 4 },
   colText: { color: colors.faint, fontSize: 12, fontWeight: '700' },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 54, borderRadius: radius.m, paddingHorizontal: 4, marginTop: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 62, borderRadius: radius.m, paddingHorizontal: 4, marginTop: 4 },
   idx: { width: 24, color: colors.muted, fontFamily: fonts.displaySemi, fontSize: 13 },
   input: {
-    height: 42, borderRadius: 10, backgroundColor: colors.surfaceHi, color: colors.ink, textAlign: 'center',
-    fontFamily: fonts.display, fontSize: 17, padding: 0,
+    height: 52, borderRadius: 12, backgroundColor: colors.surfaceHi, color: colors.ink, textAlign: 'center',
+    fontFamily: fonts.display, fontSize: 23, padding: 0,
   },
   x: { width: 16, textAlign: 'center', color: colors.faint, fontSize: 16 },
   ghost: { flex: 1, minWidth: 0, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 8, gap: 3 },
-  ghostText: { color: colors.muted, fontFamily: fonts.displayMedium, fontSize: 13 },
+  ghostText: { color: colors.muted, fontFamily: fonts.displayMedium, fontSize: 14 },
   prTag: { color: colors.gold, fontSize: 11, fontWeight: '800' },
   prTagText: { color: colors.bg, fontSize: 10, fontWeight: '800' },
-  feelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 34, paddingTop: 4, paddingBottom: 2 },
-  feelQ: { color: colors.faint, fontSize: 12, marginRight: 2 },
-  feel: { height: 26, paddingHorizontal: 10, borderRadius: 13, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  feelText: { color: colors.muted, fontSize: 12, fontWeight: '700' },
+  feelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingTop: 8, paddingBottom: 2 },
+  feelQ: { color: colors.muted, fontSize: 13, marginRight: 2 },
+  feel: { height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  feelText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
   checkBtn: {
-    width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center',
+    width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center',
   },
   exGroup: { fontSize: 12, fontWeight: '800' },
   kicker: { color: colors.muted, fontSize: 14, fontWeight: '700' },

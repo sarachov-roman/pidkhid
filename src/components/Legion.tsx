@@ -17,7 +17,7 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 /** Що кожен ранг означав у легіоні і що він відкриває в застосунку */
 export const RANK_INFO: { latin: string; desc: string; perk: string }[] = [
-  { latin: 'Tiro', desc: 'Новобранець: ще без бою, але вже в таборі.', perk: 'Бронзова рамка' },
+  { latin: 'Probatus', desc: 'Новобранець: ще без бою, але вже в таборі.', perk: 'Бронзова рамка' },
   { latin: 'Miles', desc: 'Рядовий легіону. Тебе вже бачать у строю.', perk: 'Римська цифра рангу' },
   { latin: 'Decanus', desc: 'Командир десятка: відповідає за свій намет.', perk: 'Лаврова гілка' },
   { latin: 'Optio', desc: 'Заступник центуріона: тримає стрій позаду.', perk: 'Срібна рамка' },
@@ -32,7 +32,7 @@ export const RANK_INFO: { latin: string; desc: string; perk: string }[] = [
 export const rankN = (k: number) => UNLOCKS.filter((u) => k >= u.at).length;
 const ringOf = (n: number) => (n >= 7 ? GOLD : n >= 4 ? SILVER : n >= 1 ? BRONZE : null);
 const CW = 84;
-const pts = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? tr("нагорода") : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? tr("нагороди") : tr("нагород"));
+const pts = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? tr("тиждень служби") : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? tr("тижні служби") : tr("тижнів служби"));
 
 /** Портрет Цезаря в рамці, яка міняється з рангом: бронза → срібло → золото → пурпур → сяйво */
 export function RankPortrait({ k, size = 160, numeral = true }: { k: number; size?: number; numeral?: boolean }) {
@@ -121,12 +121,13 @@ export function RankPath({ k }: { k: number }) {
               </View>
               <Text style={[st.nodeName, got && { color: colors.ink }, cur && { color: GOLD }]} numberOfLines={1}>{tr(RANKS[i])}</Text>
               <Text style={[st.nodeSub, cur && { color: GOLD }, nxt && { color: colors.ink }]} numberOfLines={1}>
-                {cur ? tr("ти тут") : got ? tr("пройдено") : nxt ? tr("ще {0}", left(n)) : tr("від {0}", UNLOCKS[i].at)}
+                {cur ? tr("ти тут") : got ? tr("пройдено") : nxt ? tr("ще {0} тиж.", left(n)) : tr("{0} тиж.", UNLOCKS[i].at)}
               </Text>
             </View>
           );
         })}
       </ScrollView>
+      <Text style={[st.next, { color: colors.faint, fontSize: 12 }]}>{tr("Ранг росте за тижні служби: це тижні, де ти виконав свою ціль тренувань. Вони не згорають.")}</Text>
       {n < 10 ? (
         <Text style={st.next}>
           {tr("Наступний ранг: {0}", rankOf(n + 1))} · {tr("ще {0} {1}", left(n), pts(left(n)))}
@@ -160,7 +161,7 @@ export function RankPath({ k }: { k: number }) {
                     <View style={st.track}><View style={[st.fill, { width: `${Math.max(4, ((k - UNLOCKS[i].at) / (UNLOCKS[i + 1].at - UNLOCKS[i].at)) * 100)}%` }]} /></View>
                   ) : null}
                 </View>
-                <Text style={st.rAt}>{tr("від {0}", UNLOCKS[i].at)}</Text>
+                <Text style={st.rAt}>{tr("{0} тиж.", UNLOCKS[i].at)}</Text>
               </View>
             );
           })}

@@ -45,7 +45,7 @@ const DEAD = ['deadlift', 'sumo-deadlift', 'trap-deadlift'];
 const OHP = ['ohp', 'smith-ohp', 'smith-standing-press'];
 
 /** Усе для екрана досягнень: медалі, виклики місяців і загальний рахунок для Качка */
-export function useAchData(): { list: Ach[]; months: MonthCh[]; k: number } {
+export function useAchData(): { list: Ach[]; months: MonthCh[]; k: number; awards: number } {
   const { sessions, workouts, exerciseById, settings, bodyweight } = useStore();
   return useMemo(() => {
     const work = sessions.filter((s) => workSets(s.sets).length).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -306,8 +306,10 @@ export function useAchData(): { list: Ach[]; months: MonthCh[]; k: number } {
         void i;
       });
     }
-    const k = out.reduce((a, x) => a + x.tier, 0) + months.filter((m) => m.ok).length;
-    return { list: out, months, k };
+    const awards = out.reduce((a, x) => a + x.tier, 0) + months.filter((m) => m.ok).length;
+    // ранг легіону — це служба: скільки тижнів виконано свою тижневу ціль. Вони накопичуються й не згорають
+    const k = [...perWeek.values()].filter((v) => v >= goal).length;
+    return { list: out, months, k, awards };
   }, [sessions, workouts, exerciseById, settings.weeklyGoal, bodyweight]);
 }
 
@@ -357,7 +359,7 @@ function MonthChallenge({ months, wide }: { months: MonthCh[]; wide?: boolean })
               </View>
             ))}
           </View>
-          <Text style={st.hint}>{tr("Пропустив місяць — медаль згоріла. Кожна зібрана медаль піднімає твій ранг.")}</Text>
+          <Text style={st.hint}>{tr("Пропустив місяць — медаль згоріла.")}</Text>
         </View>
       </View>
     </View>
@@ -387,7 +389,7 @@ function Medal({ a, sel, onPress, wide }: { a: Ach; sel: boolean; onPress: () =>
 }
 
 export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolean }) {
-  const { list, months, k } = useAchData();
+  const { list, months, k, awards } = useAchData();
   const [sel, setSel] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const [up, setUp] = useState(false);
@@ -441,7 +443,7 @@ export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolea
   ) : null;
   return (
     <>
-      <SectionTitle hint={`${k} ${pts(k)}`} style={flat ? { paddingHorizontal: 0 } : undefined}>{tr("Досягнення")}</SectionTitle>
+      <SectionTitle hint={`${awards} ${pts(awards)}`} style={flat ? { paddingHorizontal: 0 } : undefined}>{tr("Досягнення")}</SectionTitle>
       <Card style={[st.card, flat && st.flat]}>
         <View style={[st.hero, wide && { flexDirection: 'row', alignItems: 'center' }]}>
           <Tap onPress={() => lv.n && setUp(true)} style={st.mascotBox} accessibilityRole="button" accessibilityLabel={tr("Мій ранг")}><RankPortrait k={k} size={wide ? 200 : 176} /></Tap>
@@ -508,7 +510,7 @@ export function RankStrip({ onPress }: { onPress: () => void }) {
   const next = UNLOCKS.find((u) => u.at > k) ?? null;
   const prevAt = [...UNLOCKS].reverse().find((u) => u.at <= k)?.at ?? 0;
   const left = next ? next.at - k : 0;
-  const pts = (x: number) => (x % 10 === 1 && x % 100 !== 11 ? tr("нагорода") : [2, 3, 4].includes(x % 10) && ![12, 13, 14].includes(x % 100) ? tr("нагороди") : tr("нагород"));
+  const pts = (x: number) => (x % 10 === 1 && x % 100 !== 11 ? tr("тиждень служби") : [2, 3, 4].includes(x % 10) && ![12, 13, 14].includes(x % 100) ? tr("тижні служби") : tr("тижнів служби"));
   return (
     <Tap onPress={onPress} style={st.strip} accessibilityRole="button" accessibilityLabel={tr("Досягнення: рівень {0}", n)}>
       <RankPortrait k={k} size={86} numeral={false} />

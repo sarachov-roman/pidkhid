@@ -26,7 +26,8 @@ function load(): Prefs {
 
 export const prefs: Prefs = load();
 
-export function setPrefs(p: Partial<Prefs>) {
+/** back=false: після перезавантаження лишитись на першому екрані, а не в налаштуваннях */
+export function setPrefs(p: Partial<Prefs>, back = true) {
   const next = { ...prefs, ...p };
   try {
     (globalThis as any).localStorage?.setItem(KEY, JSON.stringify(next));
@@ -35,7 +36,7 @@ export function setPrefs(p: Partial<Prefs>) {
   }
   Object.assign(prefs, next);
   try {
-    (globalThis as any).sessionStorage?.setItem('nextset:back', 'settings');
+    if (back) (globalThis as any).sessionStorage?.setItem('nextset:back', 'settings');
     (globalThis as any).location?.reload();
   } catch {
     // поза браузером нічого не перезавантажуємо

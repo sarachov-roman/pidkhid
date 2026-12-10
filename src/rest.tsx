@@ -119,8 +119,8 @@ export function RestBar({ bottomInset = 0 }: { bottomInset?: number }) {
       <View style={st.bar}>
         <View style={[st.fill, { width: `${pct * 100}%`, backgroundColor: done ? colors.up : colors.surfaceHi }]} />
         <View style={st.inner}>
-          <Icon name="timer" size={22} color={tone} />
-          <Text style={[st.time, { color: done ? colors.ink : colors.ink }]}>{done ? tr("Час працювати") : fmtClock(left)}</Text>
+          <Icon name="timer" size={26} color={tone} />
+          <Text style={[st.time, done && st.timeDone]}>{done ? tr("Час працювати") : fmtClock(left)}</Text>
           <View style={{ flex: 1 }} />
           {!done && (
             <>
@@ -139,12 +139,13 @@ export function RestBar({ bottomInset = 0 }: { bottomInset?: number }) {
 
 const st = StyleSheet.create({
   wrap: { paddingHorizontal: 12, paddingTop: 8, backgroundColor: colors.bg },
-  bar: { height: 52, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair, overflow: 'hidden', justifyContent: 'center' },
+  bar: { height: 84, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair, overflow: 'hidden', justifyContent: 'center' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   inner: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 8 },
-  time: { fontFamily: fonts.display, fontSize: 19, letterSpacing: 0.5 },
-  btn: { height: 34, paddingHorizontal: 11, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
-  btnText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
-  close: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  time: { color: colors.ink, fontFamily: fonts.display, fontSize: 44, letterSpacing: 1, lineHeight: 50 },
+  timeDone: { fontSize: 24, lineHeight: 30 },
+  btn: { height: 50, minWidth: 58, paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  btnText: { color: colors.ink, fontSize: 17, fontWeight: '700' },
+  close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });
 

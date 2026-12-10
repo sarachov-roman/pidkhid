@@ -1,0 +1,137 @@
+import React, { useEffect, useState } from 'react';
+import { Image, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { programs } from '../data/programs';
+import { prefs, setPrefs, tr } from '../i18n';
+import { useStore } from '../store';
+import { alpha, colors, fonts } from '../theme';
+import { Button, Tap } from './ui';
+
+const SEEN = 'virtus:welcome';
+const LANGS = [{ key: 'uk' as const, label: 'Українська' }, { key: 'en' as const, label: 'English' }];
+// яку готову програму радимо під кількість днів на тиждень
+const forDays = (n: number) => (n <= 3 ? 'fullbody' : n === 4 ? 'ul' : n === 5 ? 'bro' : 'ppl');
+
+/** Знайомство для нової людини: мова, скільки днів, програма. Показується один раз, доки нема жодного запису */
+export function Welcome({ onBuild }: { onBuild: () => void }) {
+  const { ready, sessions, workouts, program, setProgram, setSettings } = useStore();
+  const insets = useSafeAreaInsets();
+  const [show, setShow] = useState(false);
+  const [step, setStep] = useState(0);
+  const [days, setDays] = useState(3);
+  const [pick, setPick] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (sessions.length || workouts.length || program) return;
+    AsyncStorage.getItem(SEEN).then((v) => {
+      if (v === 'done') return;
+      // після зміни мови сторінка перезавантажується: вертаємось на той самий крок
+      if (v && v.startsWith('step:')) setStep(Number(v.slice(5)) || 0);
+      setShow(true);
+    }).catch(() => {});
+  }, [ready]);
+
+  if (!show) return null;
+  const close = () => { setShow(false); AsyncStorage.setItem(SEEN, 'done').catch(() => {}); };
+  const rec = forDays(days);
+  const chosen = pick ?? rec;
+  const list = [...programs].sort((a, b) => Number(b.id === rec) - Number(a.id === rec));
+  const finish = (build?: boolean) => {
+    setSettings({ weeklyGoal: days });
+    if (!build) {
+      const pr = programs.find((p) => p.id === chosen);
+      if (pr) setProgram(pr.id === 'antag' ? null : pr.days, null);
+    }
+    close();
+    if (build) onBuild();
+  };
+
+  return (
+    <Modal visible animationType="fade" onRequestClose={close}>
+      <View style={[st.page, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 20 }]}>
+        <View style={st.dots}>{[0, 1, 2].map((i) => <View key={i} style={[st.dot, i <= step && st.dotOn]} />)}</View>
+        <ScrollView contentContainerStyle={st.body}>
+          {step === 0 ? (
+            <>
+              <Image source={require('../../assets/caesar.jpg')} style={st.caesar} />
+              <Text style={st.brand}>VIRTUS</Text>
+              <Text style={st.lead}>{tr("Щоденник залу. Записуй підходи, бач прогрес і піднімайся від Рекрута до Цезаря.")}</Text>
+              <Text style={st.cap}>{tr("Мова")}</Text>
+              <View style={st.rowBtns}>
+                {LANGS.map((l) => (
+                  <Tap key={l.key} onPress={() => { if (l.key !== prefs.lang) { AsyncStorage.setItem(SEEN, 'step:0').catch(() => {}); setPrefs({ lang: l.key }, false); } }}
+                    style={[st.opt, prefs.lang === l.key && st.optOn]} accessibilityRole="button" accessibilityState={{ selected: prefs.lang === l.key }}>
+                    <Text style={[st.optText, prefs.lang === l.key && st.optTextOn]}>{l.label}</Text>
+                  </Tap>
+                ))}
+              </View>
+            </>
+          ) : step === 1 ? (
+            <>
+              <Text style={st.title}>{tr("Скільки разів на тиждень ходиш у зал?")}</Text>
+              <Text style={st.lead}>{tr("Це твоя тижнева ціль. Її можна змінити будь-коли.")}</Text>
+              <View style={st.rowBtns}>
+                {[2, 3, 4, 5, 6].map((n) => (
+                  <Tap key={n} onPress={() => { setDays(n); setPick(null); }} style={[st.num, days === n && st.optOn]} accessibilityRole="button" accessibilityState={{ selected: days === n }}>
+                    <Text style={[st.numText, days === n && st.optTextOn]}>{n}</Text>
+                  </Tap>
+                ))}
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={st.title}>{tr("Обери програму")}</Text>
+              <Text style={st.lead}>{tr("Вправи й порядок можна міняти як завгодно.")}</Text>
+              {list.map((p) => (
+                <Tap key={p.id} onPress={() => setPick(p.id)} style={[st.prog, chosen === p.id && st.progOn]} accessibilityRole="button" accessibilityState={{ selected: chosen === p.id }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={st.progName}>{p.name}{p.id === rec ? <Text style={st.rec}>{'  '}{tr("радимо")}</Text> : null}</Text>
+                    <Text style={st.progTag}>{p.tagline}</Text>
+                  </View>
+                  <View style={[st.radio, chosen === p.id && st.radioOn]} />
+                </Tap>
+              ))}
+              <Tap onPress={() => finish(true)} style={st.own} accessibilityRole="button"><Text style={st.ownText}>{tr("Складу свою програму")}</Text></Tap>
+            </>
+          )}
+        </ScrollView>
+        <View style={st.foot}>
+          {step > 0 ? <Button kind="ghost" label={tr("Назад")} onPress={() => setStep(step - 1)} style={{ flex: 1 }} /> : null}
+          <Button label={step === 2 ? tr("Почати") : tr("Далі")} onPress={() => (step === 2 ? finish() : setStep(step + 1))} style={{ flex: 2 }} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const st = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 22 },
+  dots: { flexDirection: 'row', gap: 6, alignSelf: 'center' },
+  dot: { width: 28, height: 4, borderRadius: 2, backgroundColor: colors.surfaceHi },
+  dotOn: { backgroundColor: colors.accent },
+  body: { paddingTop: 28, paddingBottom: 20, width: '100%', maxWidth: 480, alignSelf: 'center', gap: 12 },
+  caesar: { width: 132, height: 132, borderRadius: 66, alignSelf: 'center', borderWidth: 2, borderColor: colors.accent },
+  brand: { color: colors.accent, fontFamily: fonts.display, fontSize: 40, letterSpacing: 8, textAlign: 'center', marginTop: 8 },
+  title: { color: colors.ink, fontFamily: fonts.display, fontSize: 28, lineHeight: 34, textTransform: 'uppercase' },
+  lead: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: 'left' },
+  cap: { color: colors.faint, fontSize: 12, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase', marginTop: 14 },
+  rowBtns: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  opt: { flex: 1, height: 54, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  optOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  optText: { color: colors.ink, fontSize: 16, fontWeight: '700' },
+  optTextOn: { color: colors.onAccent },
+  num: { flex: 1, height: 64, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  numText: { color: colors.ink, fontFamily: fonts.display, fontSize: 26 },
+  prog: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  progOn: { borderColor: colors.accent, backgroundColor: alpha(colors.accent, 0.1) },
+  progName: { color: colors.ink, fontSize: 17, fontWeight: '800' },
+  rec: { color: colors.accent, fontSize: 12, fontWeight: '800' },
+  progTag: { color: colors.muted, fontSize: 14, marginTop: 3 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line },
+  radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
+  own: { alignSelf: 'center', paddingVertical: 12 },
+  ownText: { color: colors.ink, fontSize: 15, fontWeight: '700', textDecorationLine: 'underline' },
+  foot: { flexDirection: 'row', gap: 10, width: '100%', maxWidth: 480, alignSelf: 'center' },
+});

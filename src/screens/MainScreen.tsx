@@ -474,10 +474,9 @@ export function MainScreen({
           {helloEl}
           {weekEl}
           {startEl ? <View style={{ marginTop: 18 }}>{startEl}</View> : null}
-          <View style={{ marginTop: 18 }}><ReminderCard onStart={begin} /></View>
-          <CardioCard date={today} style={{ marginHorizontal: 0, marginTop: 12 }} />
-          {statsEl}
           {todayEl}
+          {statsEl}
+          <CardioCard date={today} style={{ marginHorizontal: 0, marginTop: 18 }} />
           {musclesEl}
           {coachEl}
           {prsEl}
@@ -491,9 +490,8 @@ export function MainScreen({
           <View style={{ width: 420 }}>{weekEl}</View>
         </View>
         {startEl ? <View style={{ marginTop: 20, maxWidth: 640 }}>{startEl}</View> : null}
-        <View style={{ marginTop: 20, maxWidth: 640 }}><ReminderCard onStart={begin} /></View>
-        <CardioCard date={today} style={{ marginHorizontal: 0, marginTop: 12, maxWidth: 640 }} />
         {statsEl}
+        <CardioCard date={today} style={{ marginHorizontal: 0, marginTop: 12, maxWidth: 640 }} />
         <View style={{ flexDirection: 'row', gap: 28, alignItems: 'flex-start' }}>
           <View style={{ flex: 1.3, minWidth: 0 }}>
             {todayEl}
