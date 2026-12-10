@@ -1,16 +1,60 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ExerciseArt, ExerciseHowTo, ExerciseMuscles, ExerciseThumb } from '../components/ExerciseArt';
 import { Equip, equipList, equipName, equipOf } from '../data/exerciseInfo';
-import { TargetEdit } from '../components/TargetEdit';
+import { targetText } from '../components/TargetEdit';
 import { Icon } from '../components/Icon';
 import { Tap } from '../components/ui';
 import { BRAND, Grad } from '../components/Glow';
 import { Exercise, presetExercises } from '../data/exercises';
-import { DayTemplate, programColors } from '../data/templates';
-import { alpha, colors, fonts, GroupId, groupById, groups } from '../theme';
+import { DayTemplate, programColors, Target } from '../data/templates';
+import { alpha, colors, GroupId, groupById, groups } from '../theme';
 import { tr } from '../i18n';
 import { useFavs } from '../favorites';
+import { countOf } from '../utils';
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+const SETS = [1, 2, 3, 4, 5, 6];
+const REPS = ['3–5', '5–8', '6–10', '8–12', '10–15', '12–20'];
+const days3 = (n: number) => countOf(n, 'день', 'дні', 'днів');
+
+/** Ціль вправи: тиха кнопка, поки не задана; золота пігулка «Ціль: 3 × 8–12», коли задана */
+function TargetRow({ value, onChange }: { value?: Target; onChange: (t: Target | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const cur = value ?? { sets: 3, reps: '8–12' };
+  if (!open) {
+    return value ? (
+      <Tap onPress={() => setOpen(true)} hitSlop={6} style={b.goal} accessibilityRole="button" accessibilityLabel={tr("Ціль: {0}. Змінити", targetText(value))}>
+        <Text style={b.goalText} numberOfLines={1}>{tr("Ціль: {0}", targetText(value))}</Text>
+      </Tap>
+    ) : (
+      <Tap onPress={() => { onChange(cur); setOpen(true); }} hitSlop={6} style={b.goalAsk} accessibilityRole="button">
+        <Text style={b.goalAskText} numberOfLines={1}>{tr("Задати ціль: підходи × повтори")}</Text>
+      </Tap>
+    );
+  }
+  const chip = (label: string, on: boolean, press: () => void) => (
+    <Tap key={label} onPress={press} style={[b.goalChip, on && { backgroundColor: colors.accent, borderColor: colors.accent }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+      <Text style={[b.goalChipText, on && { color: colors.onAccent }]}>{label}</Text>
+    </Tap>
+  );
+  return (
+    <View style={b.goalBox}>
+      <View style={{ gap: 6 }}>
+        <Text style={b.cap}>{tr("Підходів")}</Text>
+        <View style={b.filters}>{SETS.map((n) => chip(String(n), cur.sets === n, () => onChange({ ...cur, sets: n })))}</View>
+      </View>
+      <View style={{ gap: 6 }}>
+        <Text style={b.cap}>{tr("Повторів")}</Text>
+        <View style={b.filters}>{REPS.map((r) => chip(r, cur.reps === r, () => onChange({ ...cur, reps: r })))}</View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 16 }}>
+        <Tap onPress={() => setOpen(false)} hitSlop={6} accessibilityRole="button"><Text style={[b.goalLink, { color: colors.ink }]}>{tr("Готово")}</Text></Tap>
+        <Tap onPress={() => { onChange(null); setOpen(false); }} hitSlop={6} accessibilityRole="button"><Text style={b.goalLink}>{tr("Без цілі")}</Text></Tap>
+      </View>
+    </View>
+  );
+}
 
 const clone = (d: DayTemplate[]): DayTemplate[] => JSON.parse(JSON.stringify(d));
 const uid = () => 'u' + Date.now().toString(36) + Math.floor(Math.random() * 1000);
@@ -46,6 +90,7 @@ export function ProgramBuilder({
   const [made, setMade] = useState<Exercise[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
+  const strip = useRef<React.ElementRef<typeof ScrollView>>(null);
 
   const all = useMemo(() => [...presetExercises, ...customExercises, ...made], [customExercises, made]);
   const byId = (id: string) => all.find((e) => e.id === id);
@@ -79,7 +124,7 @@ export function ProgramBuilder({
           {[1, 2, 3, 4, 5, 6, 7].map((n) => {
             const on = n === count;
             return (
-              <Tap key={n} onPress={() => setCount(n)} style={[b.count, on && b.countOn]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={String(n)}>
+              <Tap key={n} onPress={() => setCount(n)} style={b.count} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={String(n)}>
                 {on ? <Grad colors={BRAND} angle="right" style={StyleSheet.absoluteFill} /> : null}
                 <Text style={[b.countText, on && { color: '#000' }]}>{n}</Text>
               </Tap>
@@ -87,7 +132,7 @@ export function ProgramBuilder({
           })}
         </View>
         <Text style={b.hint}>
-          {tr("Буде {0}. Назви й вправи для кожного додаси далі, кількість потім теж можна змінити.", countDays(count))}
+          {tr("Буде {0}. Назви й вправи для кожного додаси далі, кількість потім теж можна змінити.", days3(count))}
         </Text>
 
         <View style={[b.actions, { marginTop: 30 }]}>
@@ -116,7 +161,10 @@ export function ProgramBuilder({
   // ── Крок 2 ──
   const day = days[Math.min(cur, days.length - 1)];
   const di = days.indexOf(day);
-  const inDay = new Set(day.blocks.flatMap((x) => x.ids));
+  const pad = phone ? 14 : 28;
+  /** вправа → основна вправа її блоку (для основної це вона сама) */
+  const mainOf = new Map<string, string>();
+  day.blocks.forEach((bl) => bl.ids.forEach((id) => mainOf.set(id, bl.ids[0])));
   const query = q.trim().toLowerCase();
   const passEq = (e: Exercise) => !eq || equipOf(e.id) === eq;
   const results0 = query.length >= 2
@@ -128,12 +176,13 @@ export function ProgramBuilder({
   const toggle = (id: string) =>
     edit((x) => {
       const d = x[di];
-      const at = d.blocks.findIndex((bl) => bl.ids[0] === id);
-      if (at >= 0) d.blocks.splice(at, 1);
-      else if (!d.blocks.some((bl) => bl.ids.includes(id))) {
+      const at = d.blocks.findIndex((bl) => bl.ids.includes(id));
+      if (at < 0) {
         const ex = byId(id);
         d.blocks.push({ title: ex ? groupById(ex.group).name : tr("Вправи"), ids: [id] });
-      }
+      } else if (d.blocks[at].ids[0] === id) d.blocks.splice(at, 1);
+      // заміна з блоку: стає основною вправою, колишня основна лишається заміною
+      else d.blocks[at].ids = [id, ...d.blocks[at].ids.filter((y) => y !== id)];
     });
 
   const create = () => {
@@ -149,7 +198,7 @@ export function ProgramBuilder({
 
   const save = () => {
     const clean = days
-      .map((d, i) => ({ ...d, short: tr("День {0}", i + 1), name: d.name.trim() || tr("День {0}", i + 1), blocks: d.blocks.filter((bl) => bl.ids.length) }))
+      .map((d, i) => ({ ...d, name: d.name.trim() || tr("День {0}", i + 1), blocks: d.blocks.filter((bl) => bl.ids.length) }))
       .filter((d) => d.blocks.length);
     if (!clean.length) {
       setErr(tr("Додай хоча б одну вправу, щоб зберегти програму."));
@@ -157,7 +206,7 @@ export function ProgramBuilder({
     }
     const empty = days.filter((d) => !d.blocks.length).length;
     if (empty && !err) {
-      setErr(tr("{0} без вправ. Збережу без них — натисни ще раз або додай вправи.", countDays(empty)));
+      setErr(tr("{0} без вправ. Збережу без них — натисни ще раз або додай вправи.", days3(empty)));
       return;
     }
     onSave(clean.map((d, i) => ({ ...d, short: tr("День {0}", i + 1) })), name.trim() || null);
@@ -169,31 +218,50 @@ export function ProgramBuilder({
       <TextInput
         value={name}
         onChangeText={(t) => { setName(t); setErr(null); }}
-        placeholder={tr("Назва програми")}
+        placeholder={tr("Назва програми, напр. Мій спліт")}
         placeholderTextColor={colors.faint}
         maxLength={40}
-        style={[b.titleInput, phone && { fontSize: 26 }]}
+        style={[b.titleInput, phone && { fontSize: 26 }, !name && { fontSize: phone ? 17 : 22, letterSpacing: -0.2 }]}
         accessibilityLabel={tr("Назва програми")}
       />
 
-      {/* Дні */}
-      <View style={b.tabs}>
+      {/* Дні: стрічка, що гортається вбік */}
+      <ScrollView
+        ref={strip}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        style={[b.strip, { marginHorizontal: -pad }]}
+        contentContainerStyle={[b.tabs, { paddingHorizontal: pad }]}
+      >
         {days.map((d, i) => {
           const on = i === di;
           return (
-            <Tap key={d.id} onPress={() => { setCur(i); setQ(''); setFilter(null); }} style={[b.tab, on && { backgroundColor: colors.surfaceHi, borderColor: alpha(d.color, 0.7) }]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-              <Text style={[b.tabNum, { color: d.color }]}>{i + 1}</Text>
+            <Tap key={d.id} onPress={() => { setCur(i); setQ(''); setFilter(null); }} style={[b.tab, on && b.tabOn]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+              <View style={[b.coin, { borderColor: alpha(d.color, on ? 0.9 : 0.5) }]}>
+                <Text style={[b.coinText, { color: d.color }]}>{ROMAN[i] ?? i + 1}</Text>
+              </View>
               <Text style={[b.tabName, !on && { color: colors.muted }]} numberOfLines={1}>{d.name.trim() || tr("День {0}", i + 1)}</Text>
             </Tap>
           );
         })}
         {days.length < 7 ? (
-          <Tap onPress={() => { edit((x) => { x.push(emptyDay(x.length)); }); setCur(days.length); setPicking(true); }} style={b.tabAdd} accessibilityRole="button" accessibilityLabel={tr("Додати день")}>
-            <Icon name="plus" size={16} color={colors.muted} />
+          <Tap
+            onPress={() => {
+              edit((x) => { x.push(emptyDay(x.length)); });
+              setCur(days.length);
+              setPicking(true);
+              setTimeout(() => strip.current?.scrollToEnd({ animated: true }), 60);
+            }}
+            style={b.tabAdd}
+            accessibilityRole="button"
+            accessibilityLabel={tr("Додати день")}
+          >
+            <Icon name="plus" size={15} color={colors.muted} />
             <Text style={b.tabAddText}>{tr("день")}</Text>
           </Tap>
         ) : null}
-      </View>
+      </ScrollView>
 
       {/* Вибраний день */}
       <View style={[b.panel, phone && b.panelPhone]}>
@@ -208,6 +276,7 @@ export function ProgramBuilder({
             accessibilityLabel={tr("Назва дня")}
           />
           <View style={b.swatches}>
+            <Text style={b.cap}>{tr("Колір дня")}</Text>
             {programColors.map((c) => (
               <Tap key={c} onPress={() => edit((x) => { x[di].color = c; })} style={[b.swatch, { backgroundColor: c }, day.color === c && b.swatchOn]} accessibilityLabel={tr("Колір дня")} accessibilityState={{ selected: day.color === c }} />
             ))}
@@ -219,6 +288,7 @@ export function ProgramBuilder({
             {day.blocks.map((bl, i) => {
               const ex = byId(bl.ids[0]);
               const more = bl.ids.length - 1;
+              const last = i === day.blocks.length - 1;
               return (
                 <View key={bl.ids[0] + i} style={[i > 0 && b.rowLine]}>
                 <View style={[b.row, phone && b.rowPhone]}>
@@ -229,25 +299,27 @@ export function ProgramBuilder({
                     <Text style={b.rowName} numberOfLines={2}>{ex?.name ?? bl.ids[0]}</Text>
                     <Text style={b.rowMeta} numberOfLines={1}>
                       {ex ? groupById(ex.group).name : bl.title}
-                      {more > 0 ? tr(" · або ще {0}", more) : ''}
+                      {more > 0 ? ' · ' + countOf(more, 'заміна', 'заміни', 'замін') : ''}
                       {ex?.custom ? tr(" · своя") : ''}
                     </Text>
                   </View>
                   </Tap>
-                  {i > 0 ? (
-                    <Tap onPress={() => edit((x) => { const arr = x[di].blocks; [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; })} hitSlop={8} style={b.rowBtn} accessibilityLabel={tr("Вище")}>
+                  <View style={phone ? b.moveCol : b.moveRow}>
+                    <Tap disabled={i === 0} onPress={() => edit((x) => { const arr = x[di].blocks; [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; })} hitSlop={phone ? 3 : 6} style={[phone ? b.moveBtn : b.rowBtn, i === 0 && b.off]} accessibilityRole="button" accessibilityLabel={tr("Вище")} accessibilityState={{ disabled: i === 0 }}>
                       <Text style={b.arrow}>↑</Text>
                     </Tap>
-                  ) : <View style={b.rowBtn} />}
+                    <Tap disabled={last} onPress={() => edit((x) => { const arr = x[di].blocks; [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]; })} hitSlop={phone ? 3 : 6} style={[phone ? b.moveBtn : b.rowBtn, last && b.off]} accessibilityRole="button" accessibilityLabel={tr("Нижче")} accessibilityState={{ disabled: last }}>
+                      <Text style={b.arrow}>↓</Text>
+                    </Tap>
+                  </View>
                   <Tap onPress={() => edit((x) => { x[di].blocks.splice(i, 1); })} hitSlop={8} style={b.rowBtn} accessibilityLabel={tr("Прибрати вправу")}>
                     <Icon name="x" size={16} color={colors.faint} />
                   </Tap>
                 </View>
                 {ex ? (
                   <View style={{ paddingLeft: phone ? 28 : 40, paddingBottom: 12 }}>
-                    <TargetEdit
+                    <TargetRow
                       value={day.targets?.[ex.id]}
-                      color={day.color}
                       onChange={(t) => edit((x) => { const tg = { ...(x[di].targets ?? {}) }; if (t) tg[ex.id] = t; else delete tg[ex.id]; x[di].targets = tg; })}
                     />
                   </View>
@@ -307,17 +379,24 @@ export function ProgramBuilder({
             {results.length ? (
               <View style={b.results}>
                 {results.map((e) => {
-                  const has = inDay.has(e.id);
+                  const main = mainOf.get(e.id);
+                  const has = main === e.id;
+                  const alt = main !== undefined && !has ? byId(main) : undefined;
+                  const isAlt = main !== undefined && !has;
                   return (
                     <View key={e.id}>
                     <View style={b.result}>
                       {/* натиснув на вправу — бачиш, як її робити; «+» — додає в день */}
                       <Tap onPress={() => setPeek(peek === e.id ? null : e.id)} style={b.resultMain} accessibilityRole="button" accessibilityLabel={tr("Як виконувати: {0}", e.name)}>
                         <ExerciseThumb ex={e} width={48} animated={peek === e.id} />
-                        <Text style={[b.resultText, has && { color: colors.muted }]} numberOfLines={2}>{e.name}</Text>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={[b.resultText, (has || isAlt) && { color: colors.muted }]} numberOfLines={2}>{e.name}</Text>
+                          {isAlt ? <Text style={b.rowMeta} numberOfLines={1}>{tr("Заміна для: {0}", alt?.name ?? main ?? '')}</Text> : null}
+                        </View>
                       </Tap>
-                      <Tap onPress={() => toggle(e.id)} hitSlop={6} style={[b.addBtn, has && b.addBtnOn]} accessibilityRole="button" accessibilityLabel={has ? tr("Прибрати вправу") : tr("Додати вправу")} accessibilityState={{ selected: has }}>
-                        {has ? <Icon name="check" size={18} color={colors.up} /> : <Icon name="plus" size={18} color={colors.ink} />}
+                      {/* галочка — основна вправа дня (натиск прибирає); стрілки — заміна в блоці (натиск робить її основною) */}
+                      <Tap onPress={() => toggle(e.id)} hitSlop={6} style={[b.addBtn, has && b.addBtnOn]} accessibilityRole="button" accessibilityLabel={has ? tr("Прибрати вправу") : isAlt ? tr("Зробити основною в блоці") : tr("Додати вправу")} accessibilityState={{ selected: has }}>
+                        {has ? <Icon name="check" size={18} color={colors.up} /> : isAlt ? <Icon name="repeat" size={17} color={colors.muted} /> : <Icon name="plus" size={18} color={colors.ink} />}
                       </Tap>
                     </View>
                     {peek === e.id ? (
@@ -374,16 +453,19 @@ export function ProgramBuilder({
         ) : null}
       </View>
 
-      {err ? <Text style={b.err}>{err}</Text> : null}
-      <View style={b.actions}>
-        <Tap onPress={onCancel} style={b.ghost} accessibilityRole="button">
-          <Text style={b.ghostText}>{tr("Скасувати")}</Text>
-        </Tap>
-        <Tap onPress={save} style={b.primary} accessibilityRole="button">
-          <Grad colors={BRAND} angle="right" style={StyleSheet.absoluteFill} />
-          <Icon name="check" size={16} color="#fff" />
-          <Text style={b.primaryText}>{tr("Зберегти програму")}</Text>
-        </Tap>
+      {/* У вебі панель дій липне до низу вікна: прокручує батьківський ScrollView, між ним і панеллю немає overflow */}
+      <View style={[b.bar, { marginHorizontal: -pad, paddingHorizontal: pad }, Platform.OS === 'web' && STICKY]}>
+        {err ? <Text style={b.err}>{err}</Text> : null}
+        <View style={b.barRow}>
+          <Tap onPress={onCancel} style={[b.ghost, b.barBtn, phone && { paddingHorizontal: 10 }]} accessibilityRole="button">
+            <Text style={b.ghostText} numberOfLines={1}>{tr("Скасувати")}</Text>
+          </Tap>
+          <Tap onPress={save} style={[b.primary, b.barBtn, b.barSave]} accessibilityRole="button">
+            <Grad colors={BRAND} angle="right" style={StyleSheet.absoluteFill} />
+            <Icon name="check" size={16} color={colors.onAccent} />
+            <Text style={b.primaryText} numberOfLines={1}>{tr("Зберегти програму")}</Text>
+          </Tap>
+        </View>
       </View>
       {onReset ? (
         <Tap onPress={onReset} style={{ alignSelf: 'center', marginTop: 4 }} hitSlop={8} accessibilityRole="button">
@@ -394,11 +476,7 @@ export function ProgramBuilder({
   );
 }
 
-const countDays = (n: number) => {
-  const m10 = n % 10, m100 = n % 100;
-  const w = m10 === 1 && m100 !== 11 ? tr("день") : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? tr("дні") : tr("днів");
-  return `${n} ${w}`;
-};
+const STICKY = { position: 'sticky', bottom: 0, zIndex: 5 } as any;
 
 const b = StyleSheet.create({
   wrap: { flex: 1, minWidth: 0, gap: 14, padding: 28, borderRadius: 28, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
@@ -413,8 +491,7 @@ const b = StyleSheet.create({
   label: { color: colors.ink, fontSize: 16, fontWeight: '700' },
   counts: { flexDirection: 'row', gap: 8 },
   count: { flex: 1, height: 58, maxWidth: 72, borderRadius: 16, backgroundColor: colors.surfaceHi, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: 'transparent' },
-  countOn: { borderColor: 'transparent' },
-  countText: { color: colors.ink, fontFamily: fonts.display, fontSize: 22 },
+  countText: { color: colors.ink, fontWeight: '800', fontSize: 22, letterSpacing: -0.3 },
   hint: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   actions: { flexDirection: 'row', gap: 10, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap' },
   primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, paddingHorizontal: 22, borderRadius: 25, overflow: 'hidden', flexGrow: 1, maxWidth: 320 },
@@ -425,12 +502,32 @@ const b = StyleSheet.create({
     color: colors.ink, fontWeight: '800', fontSize: 32, letterSpacing: -0.6, height: 50, paddingHorizontal: 0,
     borderBottomWidth: 1, borderBottomColor: colors.line, flexGrow: 0, flexShrink: 0, flexBasis: 'auto',
   },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.line, maxWidth: 220 },
-  tabNum: { fontFamily: fonts.display, fontSize: 18 },
-  tabName: { color: colors.ink, fontSize: 14, fontWeight: '700', flexShrink: 1 },
-  tabAdd: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: 14 },
+  strip: { flexGrow: 0, flexShrink: 0, marginTop: 4 },
+  tabs: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 8, paddingRight: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.line },
+  tabOn: { borderColor: colors.accent, backgroundColor: alpha(colors.accent, 0.14) },
+  coin: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)' },
+  coinText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.2 },
+  tabName: { color: colors.ink, fontSize: 14, fontWeight: '700', maxWidth: 150 },
+  tabAdd: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.hair, borderStyle: 'dashed' },
   tabAddText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
+  cap: { color: colors.muted, fontSize: 12, fontWeight: '700' },
+  goal: { alignSelf: 'flex-start', height: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1, borderColor: colors.accent, backgroundColor: alpha(colors.accent, 0.08), justifyContent: 'center', maxWidth: '100%' },
+  goalText: { color: colors.accent, fontSize: 13, fontWeight: '800' },
+  goalAsk: { alignSelf: 'flex-start', height: 30, justifyContent: 'center', maxWidth: '100%' },
+  goalAskText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  goalBox: { gap: 10, padding: 12, borderRadius: 14, backgroundColor: colors.surfaceHi },
+  goalChip: { minWidth: 40, height: 34, paddingHorizontal: 10, borderRadius: 17, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  goalChipText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  goalLink: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  moveRow: { flexDirection: 'row', gap: 4 },
+  moveCol: { flexDirection: 'column' },
+  moveBtn: { width: 30, height: 24, alignItems: 'center', justifyContent: 'center' },
+  off: { opacity: 0.25 },
+  bar: { gap: 8, paddingVertical: 10, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
+  barRow: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end', alignItems: 'center' },
+  barBtn: { height: 46 },
+  barSave: { flexShrink: 1, minWidth: 0, paddingHorizontal: 18 },
   panelPhone: { padding: 8, borderRadius: 16 },
   panel: { gap: 14, padding: 18, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.22)', borderWidth: 1, borderColor: colors.line },
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
@@ -438,14 +535,14 @@ const b = StyleSheet.create({
     flexGrow: 1, flexShrink: 1, flexBasis: 220, height: 48, borderRadius: 14, backgroundColor: colors.surfaceHi, color: colors.ink,
     paddingHorizontal: 14, fontWeight: '800', fontSize: 17,
   },
-  swatches: { flexDirection: 'row', gap: 7 },
+  swatches: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   swatch: { width: 22, height: 22, borderRadius: 11 },
   swatchOn: { borderWidth: 3, borderColor: colors.ink },
   list: { borderRadius: 16, backgroundColor: colors.surface, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 12 },
   rowPhone: { gap: 8, paddingHorizontal: 8 },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
-  rowNum: { width: 22, fontFamily: fonts.display, fontSize: 17, textAlign: 'center' },
+  rowNum: { width: 22, fontWeight: '800', fontSize: 16, textAlign: 'center' },
   rowName: { color: colors.ink, fontSize: 15, fontWeight: '700', lineHeight: 19 },
   rowMeta: { color: colors.muted, fontSize: 13, marginTop: 2 },
   rowBtn: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
@@ -463,7 +560,7 @@ const b = StyleSheet.create({
   filterText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
   results: { borderRadius: 16, backgroundColor: colors.surface, overflow: 'hidden' },
   result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
-  resultText: { color: colors.ink, fontSize: 15, flex: 1 },
+  resultText: { color: colors.ink, fontSize: 15 },
   resultMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   addBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHi, borderWidth: 1, borderColor: colors.hair },
   addBtnOn: { borderColor: alpha(colors.up, 0.5) },
