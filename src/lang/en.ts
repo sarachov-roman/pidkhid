@@ -1968,4 +1968,11 @@ export const en: Record<string, string> = {
   "Віджимання від стіни": "Wall push-up",
   "Жим гирі на підлозі однією рукою": "One-arm kettlebell floor press",
   "Жим гир на підлозі по черзі": "Alternating kettlebell floor press",
+  "Каталог вправ": "Exercise catalogue",
+  "Пошук за назвою": "Search by name",
+  "Будь-який снаряд": "Any equipment",
+  "Вже робив": "Done before",
+  "Знайдено: {0}": "Found: {0}",
+  "Нічого не знайшлось.": "Nothing found.",
+  "Скинути фільтри": "Reset filters",
 };

@@ -22,9 +22,9 @@ const goalOptions = [2, 3, 4, 5, 6];
 const LANGS: { key: Lang; label: string }[] = [{ key: 'uk', label: 'Українська' }, { key: 'en', label: 'English' }];
 
 /** Налаштування: акаунт, тренування, мова й одиниці, про тебе */
-export function SettingsScreen({ onBack, onAccount, onData }: { onBack?: () => void; onAccount: () => void; onData: () => void }) {
+export function SettingsScreen({ onBack, onAccount, onData, onCatalog }: { onBack?: () => void; onAccount: () => void; onData: () => void; onCatalog: () => void }) {
   const acc = useAccount();
-  const { settings, setSettings, bodyweight } = useStore();
+  const { settings, setSettings, bodyweight, exercises } = useStore();
   const insets = useSafeAreaInsets();
   const steps = isLb() ? [2.5, 5, 10] : [1.25, 2.5, 5];
   const curStep = Math.round(toWd(getStepKg()) * 4) / 4;
@@ -70,6 +70,7 @@ export function SettingsScreen({ onBack, onAccount, onData }: { onBack?: () => v
 
         <SectionTitle>{tr("Тренування")}</SectionTitle>
         <View style={st.list}>
+          <Row icon="dumbbell" label={tr("Каталог вправ")} value={String(exercises.length)} onPress={onCatalog} go />
           <Row icon="timer" label={tr("Відпочинок між підходами")} value={fmtClock(settings.restSec) + (settings.autoRest === false ? ' · ' + tr("вручну") : '')} open={open === 'rest'} onPress={() => flip('rest')}>
             <Seg items={restOptions.map((x) => ({ key: x, label: fmtClock(x) }))} value={settings.restSec} onPick={(x) => setSettings({ restSec: x })} />
             <Toggle label={tr("Запускати відпочинок після підходу")} hint={tr("Таймер стартує, щойно відмічаєш підхід")} on={settings.autoRest !== false} onChange={(v) => setSettings({ autoRest: v })} />

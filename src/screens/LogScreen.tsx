@@ -13,8 +13,7 @@ import { alpha, colors, fonts, groupById, radius } from '../theme';
 import {
   best1RM, bestReps, fmtNum, fmtSet, fmtSets, formatDayShort, markPRs, parseNum, platesPerSide, relativeDay, suggestNext,
   toDateKey, topWeight, WorkSet, workSets,
-  topStats,
-} from '../utils';
+  topStats, countOf } from '../utils';
 import { fmtW, fromW, getStepKg, isLb, num, toW, toWd, tr } from '../i18n';
 import { toggleFav, useFavs } from '../favorites';
 
@@ -307,7 +306,7 @@ export function LogScreen({ exerciseId, date, onBack }: { exerciseId: string; da
 
           {past.length > 0 && (
             <>
-              <SectionTitle hint={`${past.length} ${past.length === 1 ? tr("запис") : past.length < 5 ? tr("записи") : tr("записів")}`}>{tr("Історія")}</SectionTitle>
+              <SectionTitle hint={countOf(past.length, 'запис', 'записи', 'записів')}>{tr("Історія")}</SectionTitle>
               <Card style={st.card}>
                 {past.map((h, i) => (
                   <View key={h.id} style={[st.histRow, i < past.length - 1 && st.histDivider]}>

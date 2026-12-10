@@ -20,6 +20,7 @@ import { Icon, IconName } from './src/components/Icon';
 import { Tap } from './src/components/ui';
 import { RestBar, RestProvider } from './src/rest';
 import { DataScreen, SettingsScreen } from './src/screens/SettingsScreen';
+import { CatalogScreen } from './src/screens/CatalogScreen';
 import { MonthScreen } from './src/screens/MonthScreen';
 import { PhotosScreen } from './src/screens/PhotosScreen';
 import { ReminderLoop } from './src/reminder';
@@ -59,6 +60,7 @@ type Route =
   | { name: 'progress' }
   | { name: 'program'; create?: boolean }
   | { name: 'settings' }
+  | { name: 'catalog' }
   | { name: 'athletes' }
   | { name: 'account' }
   | { name: 'data' }
@@ -310,7 +312,9 @@ function renderRoute(
     case 'program':
       return <ProgramScreen key={r.create ? 'create' : 'program'} startCreate={!!r.create} onBack={canBack ? back : undefined} onOpenDay={openDay} onOpenExercise={(id) => push({ name: 'exercise', exerciseId: id })} />;
     case 'settings':
-      return <SettingsScreen onBack={canBack ? back : undefined} onAccount={() => push({ name: 'account' })} onData={() => push({ name: 'data' })} />;
+      return <SettingsScreen onBack={canBack ? back : undefined} onAccount={() => push({ name: 'account' })} onData={() => push({ name: 'data' })} onCatalog={() => push({ name: 'catalog' })} />;
+    case 'catalog':
+      return <CatalogScreen onBack={back} onOpen={(id) => push({ name: 'exercise', exerciseId: id })} />;
     case 'data':
       return <DataScreen onBack={back} />;
     case 'account':

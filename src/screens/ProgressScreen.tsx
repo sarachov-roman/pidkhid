@@ -24,8 +24,7 @@ import { alpha, colors, fonts, groupById, groups } from '../theme';
 import {
   addDays, best1RM, bestReps, computePRs, weekStart, fmtInt, fmtNum, fmtSets, formatDay, formatDayShort, parseNum, relativeDay, toDateKey, topWeight,
   volume, workSets,
-  topStats,
-} from '../utils';
+  topStats, countOf } from '../utils';
 import { fmtW, fromW, isLb, locale, num, toT, toV, toW, toWd, tr, tUnit } from '../i18n';
 
 type TabId = 'overview' | 'strength' | 'muscles' | 'body' | 'awards';
@@ -590,7 +589,7 @@ export function ExerciseScreen({ exerciseId, onBack, onOpenDay }: { exerciseId: 
             <Text style={[st.groupName, { color: g.color }]}>{g.name}</Text>
           </View>
           <Text style={st.exTitle}>{ex.name}</Text>
-          <Text style={st.lead}>{hist.length} {hist.length === 1 ? tr("запис") : hist.length < 5 ? tr("записи") : tr("записів")}</Text>
+          <Text style={st.lead}>{countOf(hist.length, 'запис', 'записи', 'записів')}</Text>
         </View>
 
         <View style={{ paddingHorizontal: 20, marginTop: 16, gap: 12, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
