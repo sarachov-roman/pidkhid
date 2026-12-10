@@ -13,6 +13,7 @@ import { Session, useStore } from '../store';
 import { alpha, colors, fonts } from '../theme';
 import { addDays, best1RM, computePRs, toDateKey, volume, weekStart, workSets } from '../utils';
 import { fmtW, locale, num, toT, tr, tUnit, wUnit } from '../i18n';
+import { BANK_EVERY, BANK_MAX, Service, serviceOf, useService } from '../service';
 
 const DAY = 864e5;
 const dms = (k: string) => new Date(`${k}T12:00:00`).getTime();
@@ -80,6 +81,7 @@ export function useAchData(): { list: Ach[]; months: MonthCh[]; k: number; award
       return undefined;
     };
     /** Найдовша серія тижнів, де виконано умову; дати досягнення порогів */
+    const frozen = serviceOf(days, settings.weeklyGoal || 3).frozen;
     const weekRun = (ok: (k: string) => boolean, needs: number[]) => {
       const dates = new Map<number, string>();
       if (!days.length) return { best: 0, dates };
@@ -94,7 +96,7 @@ export function useAchData(): { list: Ach[]; months: MonthCh[]; k: number; award
           run++;
           best = Math.max(best, run);
           for (const n of needs) if (run >= n && !dates.has(n)) dates.set(n, k);
-        } else if (k !== nowK) run = 0;
+        } else if (k !== nowK && !frozen.has(k)) run = 0;
         w = addDays(w, 7);
       }
       return { best, dates };
@@ -106,12 +108,12 @@ export function useAchData(): { list: Ach[]; months: MonthCh[]; k: number; award
       (t) => tr("{0} тренувань — рівень «{1}»", t.need, t.name));
     const perWeek = new Map<string, number>();
     for (const d of days) perWeek.set(wkey(d), (perWeek.get(wkey(d)) ?? 0) + 1);
+    const goal = settings.weeklyGoal || 3;
     const sN = [4, 12, 26, 52];
     const sr = weekRun((k) => perWeek.has(k), sN);
     ladder('reg', 'streak', 'flame', tr("Без пропусків"), tr("тиж."), sr.best,
       [[4, "Місяць"], [12, "Квартал"], [26, "Півроку"], [52, "Рік"]].map(([n, name]) => ({ need: n as number, name: tr(name as string), date: sr.dates.get(n as number) })),
-      (t) => tr("{0} тижнів поспіль, і щотижня хоч одне тренування", t.need));
-    const goal = settings.weeklyGoal || 3;
+      (t) => tr("{0} тижнів поспіль, і щотижня хоч одне тренування. Відпустка серію не рве", t.need));
     const gr = weekRun((k) => (perWeek.get(k) ?? 0) >= goal, [4]);
     one('reg', 'gs4', 'check', tr("Слово тримаю"), tr("4 тижні поспіль виконати тижневу ціль ({0} трен.)", goal), gr.best, 4, tr("тиж."), gr.dates.get(4));
 
@@ -388,14 +390,98 @@ function Medal({ a, sel, onPress, wide }: { a: Ach; sel: boolean; onPress: () =>
   );
 }
 
+const maxedOf = (a: Ach) => (a.tiers ? a.tier === a.tiers.length : a.done);
+const nearOf = (list: Ach[], n: number) =>
+  list.filter((a) => !a.secret && !maxedOf(a) && a.need > 0).sort((a, b) => b.have / b.need - a.have / a.need).slice(0, n);
+const valOf = (a: Ach, v: number) => (a.unit === wUnit() ? fmtW(Math.round(v * 2) / 2) : a.unit === tUnit() ? num(toT(Math.round(v * 10) / 10)) : num(Math.round(v * 10) / 10));
+
+/** Три найближчі нагороди на головному: що саме лишилось зробити */
+export function NearAwards({ onPress }: { onPress: () => void }) {
+  const { list } = useAchData();
+  const near = nearOf(list, 3);
+  if (!near.length) return null;
+  return (
+    <Tap onPress={onPress} style={st.near} accessibilityRole="button" accessibilityLabel={tr("Найближчі нагороди")}>
+      <View style={st.nearHead}>
+        <Text style={st.catName}>{tr("Найближчі нагороди")}</Text>
+        <Icon name="right" size={16} color={colors.muted} />
+      </View>
+      {near.map((a) => {
+        const next = a.tiers?.[a.tier];
+        const left = Math.max(0, a.need - a.have);
+        return (
+          <View key={a.id} style={st.nearRow}>
+            <View style={st.nearIcon}><Icon name={a.icon} size={18} color={colors.accent} /></View>
+            <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+              <View style={st.nearTop}>
+                <Text style={st.nearTitle} numberOfLines={1}>{a.title}{next ? ` · ${next.name}` : ''}</Text>
+                <Text style={st.nearLeft}>{tr("ще {0}", `${valOf(a, left)}${a.unit ? ` ${a.unit}` : ''}`)}</Text>
+              </View>
+              <View style={st.nearTrack}><View style={[st.nearFill, { width: `${Math.max(4, Math.min(100, (a.have / a.need) * 100))}%` }]} /></View>
+            </View>
+          </View>
+        );
+      })}
+    </Tap>
+  );
+}
+
+const honorName = (h: 'triumph' | 'ovation') => (h === 'triumph' ? tr("Тріумф") : tr("Овація"));
+
+/** Відпустка (запас заморозок серії) і тріумфи місяців */
+function ServiceBlock() {
+  const sv: Service = useService();
+  const honors = [...sv.honors.entries()].sort().slice(-6);
+  const tri = [...sv.honors.values()].filter((h) => h === 'triumph').length;
+  const ova = sv.honors.size - tri;
+  return (
+    <View style={st.svc}>
+      <View style={st.svcRow}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={st.chCap}>{tr("Відпустка")}</Text>
+          <Text style={st.small}>
+            {sv.bank >= BANK_MAX
+              ? tr("Запас повний. Пропустиш тиждень — серія не згорить.")
+              : tr("Пропущений тиждень не рве серію. Одна відпустка за кожні {0} тижні в строю. До наступної: {1} тиж.", BANK_EVERY, sv.toNext)}
+          </Text>
+        </View>
+        <View style={st.svcDots} accessibilityLabel={tr("Відпусток у запасі: {0} з {1}", sv.bank, BANK_MAX)}>
+          {Array.from({ length: BANK_MAX }, (_, i) => (
+            <View key={i} style={[st.svcDot, i < sv.bank && st.svcDotOn]}>
+              <Icon name="calendar" size={16} color={i < sv.bank ? '#1A1408' : colors.faint} />
+            </View>
+          ))}
+        </View>
+      </View>
+      <View style={st.svcLine} />
+      <View style={{ gap: 6 }}>
+        <View style={st.chTop}>
+          <Text style={st.chCap}>{tr("Тріумфи")}</Text>
+          <Text style={st.chLeft}>{tr("тріумфів {0} · овацій {1}", tri, ova)}</Text>
+        </View>
+        <Text style={st.small}>{tr("Місяць, де кожен тиждень у строю, — тріумф. З однією відпусткою — овація.")}</Text>
+        {honors.length ? (
+          <View style={st.honRow}>
+            {honors.map(([ym, h]) => (
+              <View key={ym} style={[st.hon, h === 'triumph' && st.honTri]}>
+                <Text style={[st.honM, h === 'triumph' && { color: '#1A1408' }]}>{monthName(ym, 'short')}</Text>
+                <Text style={[st.honT, h === 'triumph' && { color: '#1A1408' }]}>{honorName(h)}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolean }) {
   const { list, months, k, awards } = useAchData();
   const [sel, setSel] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const [up, setUp] = useState(false);
   const lv = levelOf(k);
-  const maxedOf = (a: Ach) => (a.tiers ? a.tier === a.tiers.length : a.done);
-  const near = list.filter((a) => !a.secret && !maxedOf(a) && a.need > 0).sort((a, b) => b.have / b.need - a.have / a.need).slice(0, wide ? 6 : 4);
+  const near = nearOf(list, wide ? 6 : 4);
   const fmtD = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
   const val = (a: Ach, v: number) => (a.unit === wUnit() ? fmtW(Math.round(v * 2) / 2) : a.unit === tUnit() ? num(toT(Math.round(v * 10) / 10)) : num(Math.round(v * 10) / 10));
   const cur = sel ? list.find((a) => a.id === sel) : null;
@@ -450,16 +536,17 @@ export function AchievementsCard({ flat, wide }: { flat?: boolean; wide?: boolea
           <View style={{ flex: 1, gap: 6, alignSelf: 'stretch', justifyContent: 'center' }}>
             <Text style={st.lvlCap}>{lv.n ? RANK_INFO[lv.n - 1].latin : tr("Старт")}</Text>
             <Text style={st.lvlName}>{lv.n ? rankOf(lv.n) : tr("Новобранець")}</Text>
-            <Text style={st.small}>{tr(lv.n ? RANK_INFO[lv.n - 1].desc : "Зроби перше досягнення, і ти в легіоні.")}</Text>
+            <Text style={st.small}>{tr(lv.n ? RANK_INFO[lv.n - 1].desc : "Виконай тижневу ціль, і ти в легіоні.")}</Text>
             {lv.next ? (
               <View style={st.track}><View style={[st.fill, { width: `${Math.max(4, ((k - lv.prevAt) / (lv.next.at - lv.prevAt)) * 100)}%`, backgroundColor: colors.accent }]} /></View>
             ) : null}
-            <Text style={st.hint}>{tr("Кожен рівень медалі, секретка і медаль місяця — це +1 до рангу")}</Text>
           </View>
         </View>
 
         <RankPath k={k} />
         {up ? <RankUp k={k} replay onClose={() => setUp(false)} /> : null}
+
+        <ServiceBlock />
 
         <MonthChallenge months={months} wide={wide} />
 
@@ -575,6 +662,26 @@ export function MascotBadge({ onPress, size = 58 }: { onPress: () => void; size?
 }
 
 const st = StyleSheet.create({
+  near: { marginTop: 18, padding: 16, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hair, gap: 14 },
+  nearHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  nearRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  nearIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.accent, 0.1), borderWidth: 1, borderColor: alpha(colors.accent, 0.3) },
+  nearTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 },
+  nearTitle: { color: colors.ink, fontSize: 14, fontWeight: '700', flexShrink: 1 },
+  nearLeft: { color: colors.accent, fontSize: 12, fontWeight: '800' },
+  nearTrack: { height: 5, borderRadius: 3, backgroundColor: colors.surfaceHi, overflow: 'hidden' },
+  nearFill: { height: '100%', borderRadius: 3, backgroundColor: colors.accent },
+  svc: { padding: 16, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.03)', borderWidth: 1, borderColor: colors.hair, gap: 14, marginBottom: 14 },
+  svcRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  svcDots: { flexDirection: 'row', gap: 8 },
+  svcDot: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.hair, borderStyle: 'dashed' },
+  svcDotOn: { backgroundColor: colors.accent, borderColor: alpha(colors.accent, 0.4), borderStyle: 'solid' },
+  svcLine: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
+  honRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  hon: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: alpha(colors.accent, 0.4), alignItems: 'center' },
+  honTri: { backgroundColor: colors.accent },
+  honM: { color: colors.muted, fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
+  honT: { color: colors.accent, fontSize: 12, fontWeight: '800' },
   card: { marginHorizontal: 16, padding: 16 },
   flat: { marginHorizontal: 0 },
   small: { color: colors.muted, fontSize: 13, lineHeight: 18 },

@@ -10,6 +10,7 @@ import { Icon, IconName } from './Icon';
 import { levelOf, Mascot, UNLOCKS } from './Mascot';
 import { equipOf } from '../data/exerciseInfo';
 import { dayTemplates } from '../data/templates';
+import { useService } from '../service';
 import { Session, useStore } from '../store';
 import { alpha, colors, fonts } from '../theme';
 import { addDays, best1RM, computePRs, toDateKey, volume, weekStart, workSets } from '../utils';
@@ -302,6 +303,7 @@ export function DeloadCard({ flat, onOpenExercise }: { flat?: boolean; onOpenExe
 // ───────────── Рік квадратиками ─────────────
 export function YearCard({ flat }: { flat?: boolean }) {
   const { sessions, settings } = useStore();
+  const sv = useService();
   const reg = useMemo(() => {
     const days = [...new Set(sessions.filter((x) => workSets(x.sets).length).map((x) => x.date))];
     const perWeek = new Map<string, number>();
@@ -309,16 +311,13 @@ export function YearCard({ flat }: { flat?: boolean }) {
       const k = toDateKey(weekStart(new Date(`${d}T12:00:00`)));
       perWeek.set(k, (perWeek.get(k) ?? 0) + 1);
     }
-    let streak = 0;
-    let w = weekStart(new Date());
-    if (!perWeek.has(toDateKey(w))) w = addDays(w, -7);
-    while (perWeek.has(toDateKey(w))) { streak++; w = addDays(w, -7); }
+    const streak = sv.streak;
     const last8 = Array.from({ length: 8 }, (_, i) => perWeek.get(toDateKey(addDays(weekStart(new Date()), -(i + 1) * 7))) ?? 0);
     const goal = settings.weeklyGoal || 3;
     const hit = last8.filter((n) => n >= goal).length;
     const avg = last8.reduce((a, b) => a + b, 0) / 8;
     return { streak, hit, avg, goal };
-  }, [sessions, settings.weeklyGoal]);
+  }, [sessions, settings.weeklyGoal, sv.streak]);
   const { byDay, days, total, max } = useMemo(() => {
     const m = new Map<string, number>();
     for (const s of sessions) m.set(s.date, (m.get(s.date) ?? 0) + volume(s.sets));

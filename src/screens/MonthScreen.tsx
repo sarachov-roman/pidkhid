@@ -9,6 +9,7 @@ import { colors, fonts } from '../theme';
 import { toDateKey } from '../utils';
 import { drawMonthCard, monthName, monthStats, saveCanvas, shareCanvas, ymOf } from '../monthCard';
 import { tr } from '../i18n';
+import { useService } from '../service';
 
 /** Підсумок місяця картинкою для сторіс */
 export function MonthScreen({ onBack, who }: { onBack: () => void; who?: string }) {
@@ -23,6 +24,8 @@ export function MonthScreen({ onBack, who }: { onBack: () => void; who?: string 
   const [i, setI] = useState(months.length - 1);
   const ym = months[Math.min(i, months.length - 1)];
   const st = useMemo(() => monthStats(ym, workouts, sessions, exerciseById), [ym, workouts, sessions, exerciseById]);
+  const honor = useService().honors.get(ym);
+  const honorText = honor === 'triumph' ? tr("Тріумф") : honor === 'ovation' ? tr("Овація") : undefined;
   const [img, setImg] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -30,13 +33,13 @@ export function MonthScreen({ onBack, who }: { onBack: () => void; who?: string 
   useEffect(() => {
     let alive = true;
     setImg(null);
-    void drawMonthCard(st, who).then((c) => {
+    void drawMonthCard(st, who, honorText).then((c) => {
       if (!alive) return;
       canvas.current = c;
       setImg(c.toDataURL('image/png'));
     });
     return () => { alive = false; };
-  }, [st, who]);
+  }, [st, who, honorText]);
 
   const name = `nextset-${ym}.png`;
   const share = async () => {
@@ -70,6 +73,7 @@ export function MonthScreen({ onBack, who }: { onBack: () => void; who?: string 
         <View style={[s.preview, { width: w, height: (w * 16) / 9 }]}>
           {img ? <Image source={{ uri: img }} style={{ width: w, height: (w * 16) / 9 }} accessibilityLabel={tr("Підсумок місяця {0}", label)} /> : <ActivityIndicator color={colors.muted} />}
         </View>
+        {honorText ? <Text style={[s.note, { color: colors.accent, fontWeight: '800' }]}>{honor === 'triumph' ? tr("Тріумф: кожен тиждень місяця в строю.") : tr("Овація: місяць у строю з однією відпусткою.")}</Text> : null}
         {st.workouts === 0 ? <Text style={s.note}>{tr("У цьому місяці ще нема тренувань, тому картинка майже порожня.")}</Text> : null}
 
         <Tap onPress={share} style={s.primary} accessibilityRole="button">

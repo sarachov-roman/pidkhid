@@ -172,7 +172,7 @@ function goldFill(ctx: CanvasRenderingContext2D, x: number, y: number) {
   return g;
 }
 
-export async function drawMonthCard(s: MonthStats, who?: string): Promise<HTMLCanvasElement> {
+export async function drawMonthCard(s: MonthStats, who?: string, honor?: string): Promise<HTMLCanvasElement> {
   try {
     await Promise.all(['800 100px PDisplay', '700 40px PDisplaySemi', '700 40px PBody', '500 40px PBody'].map((f) => (document as any).fonts?.load(f, 'Аа0')));
   } catch { /* без шрифту теж намалюємо */ }
@@ -200,6 +200,12 @@ export async function drawMonthCard(s: MonthStats, who?: string): Promise<HTMLCa
   ctx.font = D(800, 76);
   ctx.fillStyle = P_RED;
   ctx.fillText(String(s.year), X, 392);
+  if (honor) {
+    const yw = ctx.measureText(String(s.year)).width;
+    ctx.font = D(800, 54);
+    ctx.fillStyle = P_INK;
+    ctx.fillText(`· ${honor.toUpperCase()}`, X + yw + 22, 392);
+  }
 
   // Панель: тоннаж ліворуч, календар праворуч
   const cell = 50;

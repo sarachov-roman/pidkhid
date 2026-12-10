@@ -22,6 +22,8 @@ import { Muscle, muscleName } from '../components/MuscleMap';
 import { MuscleWeek } from '../components/MuscleWeek';
 import { musclesOf } from '../components/ExerciseArt';
 import { RankStrip } from '../components/ProgressPlus';
+import { NearAwards } from '../components/Achievements';
+import { useService } from '../service';
 import { setProgressFocus } from '../focus';
 
 export type Section = 'calendar' | 'progress' | 'program' | 'settings';
@@ -130,28 +132,18 @@ export function MainScreen({
   const thisWeek = weekDates.filter((d) => byDate.has(d)).length;
   const goal = settings.weeklyGoal;
 
+  const service = useService();
   const numbers = useMemo(() => {
     const monthKey = today.slice(0, 7);
     const month = done.filter((w) => w.date.startsWith(monthKey)).length;
     // тижні поспіль, коли було хоч одне тренування (поточний тиждень рахуємо, якщо вже був)
-    let streak = 0;
-    let cursor = weekStart(new Date());
-    const has = (start: Date) => {
-      const a = toDateKey(start);
-      const b = toDateKey(addDays(start, 7));
-      return done.some((w) => w.date >= a && w.date < b);
-    };
-    if (!has(cursor)) cursor = addDays(cursor, -7);
-    while (has(cursor)) {
-      streak++;
-      cursor = addDays(cursor, -7);
-    }
+    const streak = service.streak;
     const a = toDateKey(weekStart(new Date()));
     const lastA = toDateKey(addDays(weekStart(new Date()), -7));
     const vol = sessions.filter((s) => s.date >= a).reduce((n, s) => n + volume(s.sets), 0);
     const prevVol = sessions.filter((s) => s.date >= lastA && s.date < a).reduce((n, s) => n + volume(s.sets), 0);
     return { month, streak, vol, prevVol };
-  }, [done, sessions, today]);
+  }, [done, sessions, today, service.streak]);
 
   const recentPRs = useMemo(() => {
     const cut = toDateKey(addDays(new Date(), -30));
@@ -476,6 +468,7 @@ export function MainScreen({
           {startEl ? <View style={{ marginTop: 18 }}>{startEl}</View> : null}
           {todayEl}
           {statsEl}
+          {sessions.length ? <NearAwards onPress={() => { setProgressFocus('ach'); onSection('progress'); }} /> : null}
           <CardioCard date={today} style={{ marginHorizontal: 0, marginTop: 18 }} />
           {musclesEl}
           {coachEl}
@@ -495,6 +488,7 @@ export function MainScreen({
         <View style={{ flexDirection: 'row', gap: 28, alignItems: 'flex-start' }}>
           <View style={{ flex: 1.3, minWidth: 0 }}>
             {todayEl}
+            {sessions.length ? <NearAwards onPress={() => { setProgressFocus('ach'); onSection('progress'); }} /> : null}
             {musclesEl}
             {coachEl}
           </View>
