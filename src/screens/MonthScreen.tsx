@@ -41,7 +41,7 @@ export function MonthScreen({ onBack, who }: { onBack: () => void; who?: string 
     return () => { alive = false; };
   }, [st, who, honorText]);
 
-  const name = `nextset-${ym}.png`;
+  const name = `virtus-${ym}.png`;
   const share = async () => {
     if (!canvas.current) return;
     const r = await shareCanvas(canvas.current, name);

@@ -197,7 +197,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
         if (push) {
           const put = await gh(c, 'PUT', {
-            message: tr("Підхід: {0}", new Date().toISOString()),
+            message: `Virtus: ${new Date().toISOString()}`,
             content: enc(JSON.stringify(result)),
             ...(sha ? { sha } : {}),
           });

@@ -11,6 +11,7 @@ import { levelOf, Mascot, UNLOCKS } from './Mascot';
 import { equipOf } from '../data/exerciseInfo';
 import { dayTemplates } from '../data/templates';
 import { useService } from '../service';
+import { kv } from '../kv';
 import { Session, useStore } from '../store';
 import { alpha, colors, fonts } from '../theme';
 import { addDays, best1RM, computePRs, toDateKey, volume, weekStart, workSets } from '../utils';
@@ -49,14 +50,14 @@ type Goal = { id: string; kg: number };
 const GKEY = 'forma-goals';
 const loadGoals = (): Goal[] => {
   try {
-    const v = JSON.parse((globalThis as any).localStorage?.getItem(GKEY) ?? '[]');
+    const v = JSON.parse(kv.get(GKEY) ?? '[]');
     return Array.isArray(v) ? v.filter((g) => g && typeof g.id === 'string' && g.kg > 0) : [];
   } catch {
     return [];
   }
 };
 const saveGoals = (g: Goal[]) => {
-  try { (globalThis as any).localStorage?.setItem(GKEY, JSON.stringify(g)); } catch { /* лише до перезапуску */ }
+  kv.set(GKEY, JSON.stringify(g));
 };
 
 export function GoalsCard({ flat }: { flat?: boolean }) {

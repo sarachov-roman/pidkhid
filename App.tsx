@@ -40,7 +40,8 @@ import { BackGlow } from './src/components/Glow';
 import { RankUpGate } from './src/components/Achievements';
 import { Welcome } from './src/components/Welcome';
 import { alpha, colors, fonts } from './src/theme';
-import { tr } from './src/i18n';
+import { onPrefsChange, tr } from './src/i18n';
+import { kvLoad } from './src/kv';
 
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.body.style.backgroundColor = colors.bg;
@@ -462,6 +463,9 @@ function AccountStore({ children }: { children: React.ReactNode }) {
 export default function App() {
   const [fontsLoaded] = useFonts({ FiraSansCondensed_500Medium, FiraSansCondensed_600SemiBold, FiraSansCondensed_700Bold });
   const [displayReady, setDisplayReady] = React.useState(typeof document === 'undefined');
+  const [kvReady, setKvReady] = React.useState(Platform.OS === 'web');
+  const [langVer, setLangVer] = React.useState(0);
+  React.useEffect(() => { void kvLoad().then(() => setKvReady(true)); return onPrefsChange(() => setLangVer((n) => n + 1)); }, []);
   React.useEffect(() => {
     loadDisplayFont().finally(() => setDisplayReady(true));
   }, []);
@@ -475,7 +479,7 @@ export default function App() {
           <View style={styles.root}>
             <BackGlow />
             <StatusBar style="light" />
-            {fontsLoaded && displayReady ? <Root /> : null}
+            {fontsLoaded && displayReady && kvReady ? <Root key={langVer} /> : null}
           </View>
         </RestProvider>
         </AccountProvider>

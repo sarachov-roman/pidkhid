@@ -97,7 +97,7 @@ const hexRgb = (h: string) => {
 const withA = (h: string, a: number) => hexRgb(h).replace('rgb(', 'rgba(').replace(')', `,${a})`);
 
 /** Малює картинку для сторіс 1080×1920 і повертає canvas */
-/** Напис NEXTSET картинкою: той самий, що в шапці застосунку */
+/** Напис VIRTUS картинкою: той самий, що в шапці застосунку */
 async function drawWordmark(ctx: CanvasRenderingContext2D, x: number, y: number, h: number) {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires

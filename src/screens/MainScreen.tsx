@@ -10,6 +10,7 @@ import { useDayStats, useSuggestedType, WorkoutCard, workoutSummary } from '../c
 import { dayTemplates, freeDay, templateById } from '../data/templates';
 import { Session, useStore } from '../store';
 import { suggest } from './ProgramScreen';
+import { equipOf } from '../data/exerciseInfo';
 import { topWeight } from '../utils';
 import { useAccount } from '../cloud/account';
 import { alpha, colors, fonts, mix, textOn } from '../theme';
@@ -167,7 +168,7 @@ export function MainScreen({
     for (const id of heroT.blocks.flatMap((b) => b.ids)) {
       const last = sessions.filter((x) => x.exerciseId === id && x.date < today && topWeight(x.sets) > 0).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
       const ex = exerciseById(id);
-      if (last && ex) return { ex, last, top: topWeight(last.sets), sg: suggest(last) };
+      if (last && ex) return { ex, last, top: topWeight(last.sets), sg: suggest(last, ex.timed, equipOf(ex.id) === 'dumbbell') };
     }
     return null;
   }, [heroT, sessions, today, exerciseById]);
@@ -212,7 +213,7 @@ export function MainScreen({
           const done = sessions.filter((x) => x.date === today && x.exerciseId === id);
           return { key: id, id, ex: exerciseById(id), sets: done.length ? done.flatMap((d) => d.sets) : null, sg: null };
         })
-      : (prev ? sessions.filter((x) => x.date === prev.date) : []).map((x) => ({ key: x.id, id: x.exerciseId, ex: exerciseById(x.exerciseId), sets: x.sets, sg: suggest(x) }));
+      : (prev ? sessions.filter((x) => x.date === prev.date) : []).map((x) => ({ key: x.id, id: x.exerciseId, ex: exerciseById(x.exerciseId), sets: x.sets, sg: suggest(x, exerciseById(x.exerciseId)?.timed, equipOf(x.exerciseId) === 'dumbbell') }));
     const tabs = [...dayTemplates, freeDay];
     const cta = showToday ? (todayW?.finishedAt ? tr("Підсумок тренування") : tr("Продовжити тренування")) : tr("Почати: {0}", pt.id === 'free' ? tr("вільне тренування") : pt.short.toLowerCase());
     const ctaFg = textOn(gradOf(pt.color)[0]);

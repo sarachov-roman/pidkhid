@@ -96,7 +96,7 @@ export function SummaryScreen({
         like,
         transparent,
       });
-      const r = await shareCanvas(c, `nextset-${date}${transparent ? '-story' : ''}.png`);
+      const r = await shareCanvas(c, `virtus-${date}${transparent ? '-story' : ''}.png`);
       setShareMsg(r === 'saved' ? tr("Картинку збережено в «Завантаження».") : r === 'failed' ? tr("Не вийшло створити картинку.") : null);
     } catch {
       setShareMsg(tr("Не вийшло створити картинку."));

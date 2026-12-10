@@ -6,6 +6,8 @@ import { useAccount } from '../cloud/account';
 import { Icon } from '../components/Icon';
 import { Button, Card, Header, SectionTitle, Segmented, Tap } from '../components/ui';
 import { Avatar, pickPhoto } from '../components/Avatar';
+import { AvatarPicker } from '../components/AvatarPicker';
+import { useStore } from '../store';
 import { colors, fonts } from '../theme';
 import { locale, tr } from '../i18n';
 
@@ -155,6 +157,7 @@ function SignInForm() {
 
 function SignedIn({ onAthletes }: { onAthletes: () => void }) {
   const acc = useAccount();
+  const { setSettings } = useStore();
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
   const [coachMsg, setCoachMsg] = useState<{ text: string; ok?: boolean } | null>(null);
@@ -207,6 +210,18 @@ function SignedIn({ onAthletes }: { onAthletes: () => void }) {
           <Text style={[st.lead, { fontSize: 12 }]}>{p?.avatar ? tr("Натисни на фото, щоб змінити. Його бачить тренер або учні.") : tr("Натисни на кружечок, щоб поставити фото.")}</Text>
         </View>
       </View>
+
+      <Card style={st.card}>
+        <Text style={[st.lead, { color: colors.ink, fontWeight: '800', marginBottom: 12 }]}>{tr("Обери персонажа або постав своє фото")}</Text>
+        <AvatarPicker
+          current={p?.avatar}
+          onPick={async (img) => {
+            setSettings({ avatar: img ?? undefined });
+            const e = await acc.setAvatar(img);
+            setMsg(e ? { text: e } : { text: img ? tr("Фото оновлено.") : tr("Фото прибрано."), ok: true });
+          }}
+        />
+      </Card>
 
       <Card style={st.card}>
         <View style={st.msg}>

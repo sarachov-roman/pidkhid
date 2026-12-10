@@ -7,13 +7,14 @@ import { useStore, Workout } from './store';
 import { alpha, colors, fonts } from './theme';
 import { fromDateKey, toDateKey } from './utils';
 import { pluralTr, tr } from './i18n';
+import { kv } from './kv';
 
 const DISMISS = 'forma-remind-dismiss';
 const SENT = 'forma-remind-sent';
 
 const ls = {
-  get: (k: string) => { try { return (globalThis as any).localStorage?.getItem(k) ?? null; } catch { return null; } },
-  set: (k: string, v: string) => { try { (globalThis as any).localStorage?.setItem(k, v); } catch { /* немає сховища */ } },
+  get: (k: string) => kv.get(k),
+  set: (k: string, v: string) => kv.set(k, v),
 };
 
 /** Скільки днів минуло від останнього тренування з записами (null, якщо тренувань ще не було) */
@@ -49,7 +50,7 @@ export function useReminder() {
   return { due, days: days ?? 0, t, today };
 }
 
-/** Системне сповіщення: на комп'ютері й у браузері, поки Forma відкрита або згорнута */
+/** Системне сповіщення: на комп'ютері й у браузері, поки Virtus відкритий або згорнута */
 export async function notify(title: string, body: string): Promise<'ok' | 'denied' | 'unsupported'> {
   const N = (globalThis as any).Notification;
   if (!N) return 'unsupported';

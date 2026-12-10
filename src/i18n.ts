@@ -1,4 +1,5 @@
 import { en } from './lang/en';
+import { kv, onKvReady } from './kv';
 
 /** Мова й одиниці. Зберігаються на пристрої; зміна перезавантажує застосунок, щоб усі тексти й числа перерахувались. */
 export type Lang = 'uk' | 'en';
@@ -13,7 +14,7 @@ const IN = 2.54;
 function load(): Prefs {
   const def: Prefs = { lang: 'uk', weight: 'kg', length: 'cm' };
   try {
-    const raw = JSON.parse((globalThis as any).localStorage?.getItem(KEY) || '{}');
+    const raw = JSON.parse(kv.get(KEY) || '{}');
     return {
       lang: raw.lang === 'en' ? 'en' : 'uk',
       weight: raw.weight === 'lb' ? 'lb' : 'kg',
@@ -25,22 +26,25 @@ function load(): Prefs {
 }
 
 export const prefs: Prefs = load();
+// на телефоні збережене приходить трохи згодом: підхоплюємо до першого екрана
+onKvReady(() => { Object.assign(prefs, load()); });
+
+const subs = new Set<() => void>();
+/** Телефон: замість перезавантаження сторінки перемальовуємо застосунок */
+export function onPrefsChange(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }
 
 /** back=false: після перезавантаження лишитись на першому екрані, а не в налаштуваннях */
 export function setPrefs(p: Partial<Prefs>, back = true) {
   const next = { ...prefs, ...p };
-  try {
-    (globalThis as any).localStorage?.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // сховище недоступне: зміна діятиме до перезапуску
-  }
+  kv.set(KEY, JSON.stringify(next));
   Object.assign(prefs, next);
-  try {
-    if (back) (globalThis as any).sessionStorage?.setItem('nextset:back', 'settings');
-    (globalThis as any).location?.reload();
-  } catch {
-    // поза браузером нічого не перезавантажуємо
-  }
+  const loc = (globalThis as any).location;
+  if (typeof loc?.reload === 'function') {
+    try {
+      if (back) (globalThis as any).sessionStorage?.setItem('nextset:back', 'settings');
+      loc.reload();
+    } catch { /* лишаємось як є */ }
+  } else subs.forEach((f) => f());
 }
 
 export const isLb = () => prefs.weight === 'lb';

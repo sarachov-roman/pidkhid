@@ -327,7 +327,7 @@ export function DataScreen({ onBack }: { onBack: () => void }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `nextset-${toDateKey()}.csv`;
+      a.download = `virtus-${toDateKey()}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -345,7 +345,7 @@ export function DataScreen({ onBack }: { onBack: () => void }) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `pidkhid-${toDateKey()}.json`;
+        a.download = `virtus-${toDateKey()}.json`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -391,7 +391,7 @@ export function DataScreen({ onBack }: { onBack: () => void }) {
     const ok = importJson(confirmImport);
     setConfirmImport(null);
     setPasted('');
-    say(ok ? tr("Записи відновлено з копії.") : tr("Цей файл не схожий на копію «Підходу»."), ok);
+    say(ok ? tr("Записи відновлено з копії.") : tr("Цей файл не схожий на копію Virtus."), ok);
   };
 
   return (
@@ -447,7 +447,7 @@ export function DataScreen({ onBack }: { onBack: () => void }) {
           )}
         </Card>
 
-        {sync.connected || !acc.user ? (<>
+        {sync.connected ? (<>
         <SectionTitle hint={sync.connected ? tr("увімкнено") : tr("старий спосіб")}>{tr("Синхронізація з GitHub")}</SectionTitle>
         <Card style={st.card}>
           {sync.connected ? (

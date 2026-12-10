@@ -12,24 +12,26 @@ import { programOf, programs } from '../data/programs';
 import { Session, useStore } from '../store';
 import { alpha, colors, fonts, groupById, textOn } from '../theme';
 import { BRAND, Grad, gradOf, SoftGlow } from '../components/Glow';
-import { countOf, fmtNum, fmtSets, formatDay, relativeDay, toDateKey, topWeight, volume, workSets } from '../utils';
-import { fmtW, getStepKg, toT, tr } from '../i18n';
+import { countOf, fmtNum, fmtSets, formatDay, relativeDay, suggestNext, toDateKey, topWeight, volume, workSets } from '../utils';
+import { fmtW, toT, tr } from '../i18n';
+import { equipOf } from '../data/exerciseInfo';
 
 type Sugg = { text: string; up: boolean };
 const presetIds = new Set(presetExercises.map((e) => e.id));
 
 /** Що спробувати наступного разу, з того, як пройшов минулий */
-export function suggest(s: Session): Sugg {
-  const ws = workSets(s.sets);
+export function suggest(s: Session, timed = false, dumbbell = false): Sugg {
+  // те саме правило, що й «Ціль» у тренуванні
+  const n = suggestNext(s.sets, timed, dumbbell);
+  if (!n) return { text: '', up: false };
   const top = topWeight(s.sets);
-  if (top > 0) {
-    const atTop = ws.filter((x) => x.weight === top);
-    const minReps = Math.min(...atTop.map((x) => x.reps));
-    if (minReps >= 10) return { text: tr("{0} кг: додай 2,5 кг", fmtW(top + getStepKg())), up: true };
-    return { text: tr("{0} кг × {1}: та сама вага, +1 повтор", fmtW(top), minReps + 1), up: false };
-  }
-  const best = Math.max(...ws.map((x) => x.reps));
-  return { text: tr("{0} повторів: +1 до рекорду", best + 1), up: false };
+  if (timed) return { text: tr("{0} с: на 5 секунд довше", n.reps), up: false };
+  if (n.weight <= 0) return { text: tr("{0} повторів: +1 до рекорду", n.reps), up: false };
+  if (n.weight > top) return { text: tr("{0} кг × {1}: додай {2} кг", fmtW(n.weight), n.reps, fmtNum(Math.round((n.weight - top) * 10) / 10)), up: true };
+  const ws = workSets(s.sets).filter((x) => x.weight === top);
+  const min = Math.min(...ws.map((x) => x.reps));
+  if (n.reps > min) return { text: tr("{0} кг × {1}: та сама вага, +1 повтор", fmtW(top), n.reps), up: false };
+  return { text: tr("{0} кг × {1}: закріпи ту саму вагу", fmtW(top), n.reps), up: false };
 }
 
 /** Мої дні: кожен день програми з цифрами, минулим разом і планом на наступний */
@@ -275,7 +277,7 @@ export function ProgramScreen({
                   </View>
                   {d.lastSessions.map((x, i) => {
                     const ex = exerciseById(x.exerciseId);
-                    const sg = suggest(x);
+                    const sg = suggest(x, ex?.timed, equipOf(x.exerciseId) === 'dumbbell');
                     return (
                       <Tap key={x.id} onPress={() => onOpenExercise(x.exerciseId)} style={[p2.tr, phone && q.tr, i % 2 === 0 && p2.trAlt]} accessibilityRole="button">
                         <View style={[{ flex: 1.4, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 }, phone && q.auto]}>
@@ -407,7 +409,7 @@ export function ProgramScreen({
                     <Text style={st.part}>{tr("Минулого разу (")}{formatDay(d.last!.date)}{tr(") → наступного разу")}</Text>
                     {d.lastSessions.map((s) => {
                       const ex = exerciseById(s.exerciseId);
-                      const sg = suggest(s);
+                      const sg = suggest(s, ex?.timed, equipOf(s.exerciseId) === 'dumbbell');
                       return (
                         <Tap key={s.id} onPress={() => onOpenExercise(s.exerciseId)} style={st.exRow} accessibilityRole="button">
                           <View style={{ flex: 1, minWidth: 0 }}>

@@ -622,6 +622,8 @@ const SEEN = 'virtus:rank-seen';
 /** Показує екран нового рангу один раз, коли ранг виріс; у перший запуск мовчки запам'ятовує поточний */
 export function RankUpGate() {
   const { k } = useAchData();
+  // святкуємо лише ранг, зароблений цього тижня; перенесені з іншого пристрою записи — мовчки
+  const earnedNow = useService().nowHit;
   const n = rankN(k);
   const [show, setShow] = useState(false);
   const ready = React.useRef(false);
@@ -633,15 +635,15 @@ export function RankUpGate() {
       seen.current = v === null ? null : Number(v);
       ready.current = true;
       if (seen.current === null || n < seen.current) { seen.current = n; AsyncStorage.setItem(SEEN, String(n)).catch(() => {}); }
-      else if (n > seen.current) setShow(true);
+      else if (n > seen.current) { if (earnedNow) setShow(true); else { seen.current = n; AsyncStorage.setItem(SEEN, String(n)).catch(() => {}); } }
     }).catch(() => { ready.current = true; });
     return () => { live = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   React.useEffect(() => {
     if (!ready.current || seen.current === null) return;
-    if (n > seen.current) setShow(true);
-    else if (n < seen.current) { seen.current = n; AsyncStorage.setItem(SEEN, String(n)).catch(() => {}); }
+    if (n > seen.current && earnedNow) setShow(true);
+    else if (n !== seen.current) { seen.current = n; AsyncStorage.setItem(SEEN, String(n)).catch(() => {}); }
   }, [n]);
   if (!show) return null;
   return <RankUp k={k} onClose={() => { seen.current = n; AsyncStorage.setItem(SEEN, String(n)).catch(() => {}); setShow(false); }} />;

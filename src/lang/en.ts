@@ -2026,4 +2026,10 @@ export const en: Record<string, string> = {
   "Виконай тижневу ціль, і ти в легіоні.": "Hit your weekly goal and you're in the legion.",
   "Тріумф: кожен тиждень місяця в строю.": "Triumph: every week of the month in the line.",
   "Овація: місяць у строю з однією відпусткою.": "Ovation: a month in the line with one leave.",
+  "Цей файл не схожий на копію Virtus.": "This file doesn't look like a Virtus backup.",
+  "{0} с: на 5 секунд довше": "{0} s: 5 seconds longer",
+  "{0} кг × {1}: додай {2} кг": "{0} kg × {1}: add {2} kg",
+  "{0} кг × {1}: закріпи ту саму вагу": "{0} kg × {1}: lock in the same weight",
+  "Обери персонажа або постав своє фото": "Pick a character or use your own photo",
+  "Фото прибрано.": "Photo removed.",
 };

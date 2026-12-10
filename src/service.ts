@@ -18,6 +18,8 @@ export type Service = {
   toNext: number;
   /** місяці, де кожен тиждень у строю: тріумф; з однією відпусткою: овація */
   honors: Map<string, Honor>;
+  /** цей тиждень уже в строю: саме зараз ранг і міг вирости */
+  nowHit: boolean;
 };
 
 export const BANK_MAX = 2;
@@ -32,7 +34,7 @@ export function serviceOf(days: string[], goal: number): Service {
   const frozen = new Set<string>();
   const honors = new Map<string, Honor>();
   let hits = 0, bank = 0, streak = 0, sinceBank = 0;
-  if (!perWeek.size) return { hits, bank, frozen, streak, toNext: BANK_EVERY, honors };
+  if (!perWeek.size) return { hits, bank, frozen, streak, toNext: BANK_EVERY, honors, nowHit: false };
   const first = [...perWeek.keys()].sort()[0];
   const nowK = toDateKey(weekStart(new Date()));
   let w = weekStart(new Date(`${first}T12:00:00`));
@@ -70,7 +72,7 @@ export function serviceOf(days: string[], goal: number): Service {
     }
     m = next;
   }
-  return { hits, bank, frozen, streak, toNext: bank >= BANK_MAX ? 0 : BANK_EVERY - sinceBank, honors };
+  return { hits, bank, frozen, streak, toNext: bank >= BANK_MAX ? 0 : BANK_EVERY - sinceBank, honors, nowHit: (perWeek.get(nowK) ?? 0) >= goal };
 }
 
 export function useService(): Service {
