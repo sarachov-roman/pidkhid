@@ -17,7 +17,7 @@ h = h.replace('<meta name="theme-color" content="#0A0B0D">', '''<meta name="them
 <link rel="apple-touch-icon" href="./icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="NextSet">
+<meta name="apple-mobile-web-app-title" content="Virtus">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">''')
 h = h.replace('<html lang="en">', '<html lang="uk">')
 h = h.replace('</body>', '<script>if("serviceWorker"in navigator){addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){})})}</script></body>')
@@ -25,7 +25,7 @@ open(f'{dst}/index.html', 'w').write(h)
 im = Image.open('assets/icon.png').convert('RGBA')
 for n in (180, 192, 512):
     im.resize((n, n), Image.LANCZOS).save(f'{dst}/icon-{n}.png')
-json.dump({"name": "NextSet", "short_name": "NextSet", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
+json.dump({"name": "Virtus", "short_name": "Virtus", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
            "background_color": "#07070B", "theme_color": "#07070B", "lang": "uk",
            "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}]},
           open(f'{dst}/manifest.webmanifest', 'w'), ensure_ascii=False, indent=1)
