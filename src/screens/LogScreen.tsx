@@ -102,7 +102,7 @@ export function LogScreen({ exerciseId, date, onBack }: { exerciseId: string; da
   const v = verdict(sets, prevSets, ex.timed);
   const sug = prevWork.length ? suggestNext(prevSets, ex.timed, equipOf(ex.id) === 'dumbbell') : null;
   const barKg = appSettings.barKg ?? 20;
-  const plates = current && current.weight > barKg && !current.warm ? platesPerSide(current.weight, barKg) : null;
+  const plates = current && current.weight > barKg && !current.warm ? platesPerSide(current.weight, barKg, appSettings.plates) : null;
 
   // для вправ з власною вагою без обтяження стежимо за повторами
   const useReps = past.concat(todaySession ? [todaySession] : []).every((h) => topWeight(h.sets) === 0);

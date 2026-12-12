@@ -34,7 +34,6 @@ import { consumeAuthRedirect, loadSession, onAuthChange } from './src/cloud/api'
 import { SyncProvider } from './src/sync';
 import { AccountProvider, useAccount } from './src/cloud/account';
 import { AccountScreen, AuthOverlay } from './src/screens/AccountScreen';
-import { AthleteScreen } from './src/screens/AthletesScreen';
 import { toDateKey } from './src/utils';
 import { BackGlow } from './src/components/Glow';
 import { RankUpGate } from './src/components/Achievements';
@@ -68,7 +67,6 @@ type Route =
   | { name: 'data' }
   | { name: 'month' }
   | { name: 'photos' }
-  | { name: 'athlete'; athleteId: string }
   | { name: 'exercise'; exerciseId: string }
   | { name: 'day'; date: string }
   | { name: 'pick'; date: string; swap?: string }
@@ -325,8 +323,6 @@ function renderRoute(
       return <AccountScreen onBack={canBack ? back : undefined} onAthletes={() => go({ name: 'athletes' })} />;
     case 'athletes':
       return <CoachScreen onAccount={() => push({ name: 'account' })} />;
-    case 'athlete':
-      return <AthleteScreen key={r.athleteId} athleteId={r.athleteId} onBack={back} />;
     case 'exercise':
       return <ExerciseScreen key={r.exerciseId} exerciseId={r.exerciseId} onBack={back} onOpenDay={openDay} />;
     case 'day':

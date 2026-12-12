@@ -82,6 +82,8 @@ export type Settings = {
   remindAfter?: number;
   /** Вага грифа для підказки млинців, кг */
   barKg?: number;
+  /** Які млинці є в залі, кг; порожньо — усі звичні */
+  plates?: number[];
   /** Стать: лише для нормативів сили */
   sex?: 'm' | 'f';
   /** Аватар на цьому пристрої (data URL); з акаунтом головним є фото профілю */
@@ -213,6 +215,7 @@ export function migrate(raw: any): Data {
       remindHour: Number.isFinite(st.remindHour) ? st.remindHour : 18,
       remindAfter: Number.isFinite(st.remindAfter) ? st.remindAfter : 2,
       barKg: Number.isFinite(st.barKg) && st.barKg > 0 ? st.barKg : 20,
+      plates: Array.isArray(st.plates) ? st.plates.filter((x: any) => Number.isFinite(x) && x > 0) : undefined,
       sex: st.sex === 'f' ? 'f' : st.sex === 'm' ? 'm' : undefined,
       avatar: typeof st.avatar === 'string' && st.avatar.startsWith('data:image/') ? st.avatar : undefined,
     },

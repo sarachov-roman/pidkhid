@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, ScrollView, StyleSheet, Text, View, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { programs } from '../data/programs';
@@ -113,7 +113,7 @@ const st = StyleSheet.create({
   dotOn: { backgroundColor: colors.accent },
   body: { paddingTop: 28, paddingBottom: 20, width: '100%', maxWidth: 480, alignSelf: 'center', gap: 12 },
   caesar: { width: 132, height: 132, borderRadius: 66, alignSelf: 'center', borderWidth: 2, borderColor: colors.accent },
-  brand: { color: colors.accent, fontFamily: fonts.display, fontSize: 40, letterSpacing: 8, textAlign: 'center', marginTop: 8 },
+  brand: { color: colors.accent, fontFamily: Platform.OS === 'web' ? 'PRoman' : fonts.display, fontSize: 40, letterSpacing: 8, textAlign: 'center', marginTop: 8 },
   title: { color: colors.ink, fontFamily: fonts.display, fontSize: 28, lineHeight: 34, textTransform: 'uppercase' },
   lead: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: 'left' },
   cap: { color: colors.faint, fontSize: 12, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase', marginTop: 14 },

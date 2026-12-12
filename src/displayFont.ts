@@ -35,7 +35,8 @@ export async function loadDisplayFont(): Promise<void> {
     `@font-face{font-family:'${fam}';font-weight:${w};src:url('${cyr}') format('woff2');unicode-range:${CYR};font-display:block;${adj}}`;
   // заголовки й цифри тим самим Manrope, що й текст, лише жирніше — без мішанини шрифтів
   const css =
-    face('PDisplay', '100 900', lF, cF) +
+    face('PDisplay', '100 900', l8, c8) +
+    face('PRoman', '100 900', lF, cF) +
     face('PDisplaySemi', '100 900', l7, c7) +
     face('PBody', '100 550', l5, c5) +
     face('PBody', '551 750', l7, c7) +

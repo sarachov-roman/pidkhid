@@ -126,16 +126,20 @@ export function best1RM(sets: WorkSet[]): number {
 }
 
 /** Млинці з одного боку грифа: 62,5 → [20, 10, 1.25] при грифі 20 кг */
-export function platesPerSide(weight: number, bar = 20): number[] | null {
+export const ALL_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+export function platesPerSide(weight: number, bar = 20, have?: number[]): number[] | null {
   let left = (weight - bar) / 2;
   if (left <= 0) return null;
   const out: number[] = [];
-  for (const p of [25, 20, 15, 10, 5, 2.5, 1.25]) {
+  const set = have && have.length ? ALL_PLATES.filter((x) => have.includes(x)) : ALL_PLATES;
+  for (const p of set) {
     while (left + 1e-9 >= p) {
       out.push(p);
       left -= p;
     }
   }
+  // цими млинцями таку вагу рівно не набрати
+  if (left > 1e-6) return null;
   return out.length ? out : null;
 }
 

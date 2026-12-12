@@ -7,10 +7,12 @@ import { APP_VERSION, FEEDBACK_EMAIL, PRIVACY_URL } from '../../cloud/config';
 import { dayTemplates } from '../../data/templates';
 import { notify, reminderText } from '../../reminder';
 import { useStore } from '../../store';
-import { colors } from '../../theme';
+import { alpha, colors } from '../../theme';
+import { BRAND } from '../../components/Glow';
+import { Tap } from '../../components/ui';
 import { fmtW, fromL, fromW, getStepKg, isIn, isLb, lUnit, num, prefs, setPrefs, toL, toWd, tr, wUnit } from '../../i18n';
 import type { Lang, LengthUnit, WeightUnit } from '../../i18n';
-import { fmtClock, parseNum } from '../../utils';
+import { ALL_PLATES, fmtClock, parseNum } from '../../utils';
 import { fmtCopyDate, Said, useBackup } from './backup';
 import { Group, p, Pill, Row, Seg, Sheet, Stepper, SURFACE_HI, SwitchRow } from './parts';
 
@@ -85,6 +87,29 @@ export function LoadGroup({ onLayout, onCatalog }: G & { onCatalog: () => void }
         hint={tr("Для підказки, які млинці вішати")}
         wrap
         control={<Seg label={tr("Вага грифа")} items={[10, 15, 20].map((x) => ({ key: x, label: `${fmtW(x)} ${wUnit()}` }))} value={settings.barKg ?? 20} onPick={(x) => setSettings({ barKg: x })} />}
+      />
+      <Row
+        icon="layers"
+        label={tr("Млинці в залі")}
+        hint={tr("Підказка рахує лише з тих, що позначені")}
+        below={
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {ALL_PLATES.map((x) => {
+              const have = settings.plates && settings.plates.length ? settings.plates : ALL_PLATES;
+              const on = have.includes(x);
+              return (
+                <Tap
+                  key={x}
+                  onPress={() => { const next = on ? have.filter((y) => y !== x) : [...have, x]; if (next.length) setSettings({ plates: next }); }}
+                  style={{ minWidth: 56, height: 40, paddingHorizontal: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? BRAND[1] : colors.hair, backgroundColor: on ? alpha(BRAND[1], 0.16) : 'transparent' }}
+                  accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${fmtW(x)} ${wUnit()}`}
+                >
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: on ? BRAND[1] : colors.muted }}>{fmtW(x)}</Text>
+                </Tap>
+              );
+            })}
+          </View>
+        }
       />
       <Row
         icon="users"
