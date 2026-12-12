@@ -250,19 +250,22 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
 
       // програма від тренера
       const prog = await rest<{ days: unknown }[]>(`programs?athlete_id=eq.${u.id}&select=days`);
-      const days = prog[0] && isProgram(prog[0].days) ? (prog[0].days as DayTemplate[]) : null;
+      // Програма діє, лише поки є тренер: після розриву зв'язку рядок на сервері може лишитись
+      const days = hasCoach && prog[0] && isProgram(prog[0].days) ? (prog[0].days as DayTemplate[]) : null;
       const cur = programRef.current ?? null;
       // Власну програму не чіпаємо: прибираємо лише ту, що колись прийшла від тренера
       const coachKey = `nextset:coachProgram:${u.id}`;
+      const given = await AsyncStorage.getItem(coachKey).catch(() => null);
       if (days) {
-        if (JSON.stringify(days) !== JSON.stringify(cur)) setProgram(days);
-        AsyncStorage.setItem(coachKey, JSON.stringify(days)).catch(() => {});
-      } else {
-        const given = await AsyncStorage.getItem(coachKey).catch(() => null);
-        if (given) {
-          if (cur && JSON.stringify(cur) === given) setProgram(null);
-          AsyncStorage.removeItem(coachKey).catch(() => {});
+        // Ставимо тільки нову версію від тренера; свої правки поверх тієї самої версії лишаються
+        const fresh = JSON.stringify(days);
+        if (fresh !== given) {
+          if (fresh !== JSON.stringify(cur)) setProgram(days);
+          AsyncStorage.setItem(coachKey, fresh).catch(() => {});
         }
+      } else if (given) {
+        if (cur && JSON.stringify(cur) === given) setProgram(null);
+        AsyncStorage.removeItem(coachKey).catch(() => {});
       }
 
       // свіжі коментарі тренера

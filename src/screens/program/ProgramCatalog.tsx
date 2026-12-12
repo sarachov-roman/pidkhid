@@ -160,9 +160,13 @@ export function ProgramCatalog({
 
       <View style={[s.grid, phone && s.gridPhone, !phone && openId != null && s.gridOpen]}>
         <Tap onPress={onCreate} style={[s.card, phone ? s.cardPhone : s.cardDesk, s.own]} accessibilityRole="button">
-          <View style={s.ownPlus}><Icon name="plus" size={20} color={colors.accent} /></View>
+          <View style={s.ownTop}>
+            <View style={s.ownPlus}><Icon name="plus" size={22} color="#1A1408" /></View>
+            <View style={s.ownTag}><Text style={s.ownTagText}>{tr("Своя програма")}</Text></View>
+          </View>
           <Text style={s.name}>{tr("Скласти свою програму")}</Text>
-          <Text style={s.about}>{tr("Своя назва, від 1 до 7 днів і будь-які вправи.")}</Text>
+          <Text style={s.about}>{tr("Вже знаєш, що робиш у залі? Збери свої дні й вправи за пару хвилин.")}</Text>
+          <View style={s.ownBtn}><Text style={s.ownBtnText}>{tr("Створити")}</Text></View>
         </Tap>
         {list.map(card)}
       </View>
@@ -197,17 +201,22 @@ const s = StyleSheet.create({
     backgroundColor: SURFACE, borderRadius: 22, borderWidth: 1, borderColor: colors.hair,
     padding: 20, minWidth: 0, overflow: 'hidden',
   },
-  cardDesk: { flexBasis: '31%', flexGrow: 1, flexShrink: 1, minWidth: 300 },
+  cardDesk: { flexBasis: '31%', flexGrow: 1, flexShrink: 1, minWidth: 300, maxWidth: 380 },
   cardPhone: { alignSelf: 'stretch', padding: 16 },
   cardCur: { borderColor: alpha(colors.accent, 0.45) },
   cardOpen: { borderColor: alpha(colors.accent, 0.6) },
   cardHead: { gap: 10 },
 
-  own: { borderStyle: 'dashed', borderWidth: 1.5, borderColor: alpha(colors.accent, 0.55), backgroundColor: 'transparent', gap: 10, justifyContent: 'center' },
+  own: { borderWidth: 1.5, borderColor: alpha(BRAND[1], 0.75), backgroundColor: alpha(BRAND[1], 0.1), gap: 10 },
+  ownTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   ownPlus: {
     width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: alpha(colors.accent, 0.12),
+    backgroundColor: BRAND[1],
   },
+  ownTag: { height: 22, paddingHorizontal: 9, borderRadius: 11, justifyContent: 'center', backgroundColor: alpha(BRAND[1], 0.18) },
+  ownTagText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: BRAND[1] },
+  ownBtn: { marginTop: 6, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: BRAND[1] },
+  ownBtnText: { fontSize: 15, fontWeight: '800', color: '#1A1408' },
 
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   name: { flexShrink: 1, fontSize: 20, fontWeight: '800', letterSpacing: -0.4, color: colors.ink },

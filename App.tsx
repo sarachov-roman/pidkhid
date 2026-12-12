@@ -110,7 +110,7 @@ function Navigator({ client }: { client?: ClientNav } = {}) {
   const wide = width >= WIDE;
   const secs = client
     ? sections.filter(([id]) => id === 'calendar' || id === 'progress' || id === 'program')
-    : sections.filter(([id]) => id !== 'athletes' || !!profile?.is_coach);
+    : sections.filter(([id]) => id !== 'athletes' || !!profile?.is_coach || process.env.EXPO_PUBLIC_DEMO_COACH === '1');
   const [stack, setStack] = useState<Route[]>(() => [client ? { name: 'calendar' } : startRoute()]);
   const route = stack[stack.length - 1];
 
@@ -211,7 +211,7 @@ function Navigator({ client }: { client?: ClientNav } = {}) {
         <View style={{ width: client ? 260 : 170 }} />
       </View>
       <View style={styles.main}>
-        <View style={[styles.mainInner, (section === 'main' || section === 'program' || section === 'progress' || section === 'calendar' || section === 'athletes') && stack.length === 1 && { maxWidth: 1200 }]}>
+        <View style={[styles.mainInner, (section === 'main' || section === 'program' || section === 'progress' || section === 'calendar' || section === 'athletes' || section === 'settings') && stack.length === 1 && { maxWidth: 1200 }]}>
           <View style={{ flex: 1 }}>{screen}</View>
           <SaveWarning />
         <RankUpGate />

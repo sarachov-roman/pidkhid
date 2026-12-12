@@ -12,7 +12,7 @@ export function Avatar({ name, uri, seed, size }: { name: string; uri?: string |
   const c = avColor(seed);
   return (
     <Grad colors={gradOf(c)} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: textOn(gradOf(c)[0]), fontFamily: fonts.display, fontSize: size * 0.42 }}>{(name.trim()[0] ?? '?').toUpperCase()}</Text>
+      <Text style={{ color: textOn(gradOf(c)[0]), fontWeight: '800', fontSize: size * 0.4 }}>{(name.trim()[0] ?? '?').toUpperCase()}</Text>
     </Grad>
   );
 }

@@ -1,9 +1,17 @@
 // Аватари: мармуровий Цезар і золоті медальйони.
+// Мармурові голови: Cleveland Museum of Art, Open Access (CC0).
 // Малюнки медальйонів: game-icons.net (Lorc, Delapouite, Skoll, Cathelineau), ліцензія CC BY 3.0.
 import { tr } from '../i18n';
 
 export const AVATARS: { id: string; name: string; src: any }[] = [
   { id: 'caesar', name: tr("Цезар"), src: require('../../assets/avatars/caesar.jpg') },
+  { id: 's-noble', name: tr("Філософ"), src: require('../../assets/avatars/s-noble.jpg') },
+  { id: 's-vespasian', name: tr("Консул"), src: require('../../assets/avatars/s-vespasian.jpg') },
+  { id: 's-gallus', name: tr("Сенатор"), src: require('../../assets/avatars/s-gallus.jpg') },
+  { id: 's-alexander', name: tr("Александр"), src: require('../../assets/avatars/s-alexander.jpg') },
+  { id: 's-general', name: tr("Легат"), src: require('../../assets/avatars/s-general.jpg') },
+  { id: 's-senator', name: tr("Трибун"), src: require('../../assets/avatars/s-senator.jpg') },
+  { id: 's-bearded', name: tr("Ветеран"), src: require('../../assets/avatars/s-bearded.jpg') },
   { id: 'm-centurion-helmet', name: tr("Центуріон"), src: require('../../assets/avatars/m-centurion-helmet.jpg') },
   { id: 'm-spartan-helmet', name: tr("Гопліт"), src: require('../../assets/avatars/m-spartan-helmet.jpg') },
   { id: 'm-crested-helmet', name: tr("Спартанець"), src: require('../../assets/avatars/m-crested-helmet.jpg') },
