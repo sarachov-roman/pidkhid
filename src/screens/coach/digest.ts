@@ -115,7 +115,7 @@ export function digest(d: Data | null, now: Date = new Date()): Digest {
   return { workouts, last, daysSince, week, goal, prevWeeks, bestPRs, newPRs, month, tons, trainedToday: daysSince === 0, streak, status };
 }
 
-export type Entry = { it: Item; g: Digest };
+export type Entry = { it: Item; g: Digest; /** Нові відповіді клієнта в коментарях, яких тренер ще не відкривав */ unread?: number };
 
 /** Спершу ті, кому потрібна увага (хто мовчить найдовше), далі нові, далі решта за свіжістю */
 export function sortEntries(list: Entry[]): Entry[] {

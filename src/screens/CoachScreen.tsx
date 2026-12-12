@@ -51,7 +51,7 @@ export function CoachScreen({ onAccount }: { onAccount: () => void }) {
           e={cur}
           coach={coach}
           focusDay={sel?.day}
-          onBack={() => setSel(null)}
+          onBack={() => { coach.markSeen(cur.it.id); setSel(null); }}
           onRecord={() => {
             if (!cur.it.c) return;
             away.current = Date.now();

@@ -24,6 +24,7 @@ export function ClientRow({ e, onPress, line }: { e: Entry; onPress: () => void;
         <Text style={s.name} numberOfLines={1}>{it.name}</Text>
         <View style={s.top}>
           <StatusChip status={g.status} today={g.trainedToday} />
+          {e.unread ? <View style={s.unread}><Text style={s.unreadText}>{tr("відповів: {0}", e.unread)}</Text></View> : null}
           {last ? <Text style={[s.last, (g.status === 'quiet' || g.status === 'skipping') && { color: statusColor(g.status) }]} numberOfLines={1}>{last}</Text> : null}
         </View>
         {meta ? <Text style={s.meta} numberOfLines={1}>{meta}</Text> : null}
@@ -38,6 +39,8 @@ export function ClientRow({ e, onPress, line }: { e: Entry; onPress: () => void;
 }
 
 const s = StyleSheet.create({
+  unread: { height: 22, paddingHorizontal: 8, borderRadius: 11, justifyContent: 'center', backgroundColor: '#E2B55A' },
+  unreadText: { fontSize: 11, fontWeight: '800', color: '#1A1408' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
   line: { borderTopWidth: 1, borderTopColor: colors.hair },
   live: { position: 'absolute', right: -1, bottom: -1, width: 13, height: 13, borderRadius: 7, backgroundColor: colors.accent, borderWidth: 2, borderColor: '#14130F' },

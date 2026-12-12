@@ -106,6 +106,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const [cfgLoaded, setCfgLoaded] = useState(false);
   const [status, setStatus] = useState<SyncStatus>({ state: 'off' });
   const cfgRef = useRef<Cfg | null>(null);
+  const offRef = useRef<() => void>(() => {});
   const busy = useRef(false);
   const again = useRef(false);
   cfgRef.current = cfg;
@@ -148,6 +149,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     }
     busy.current = true;
     setStatus((s) => ({ state: 'syncing', at: s.state === 'ok' ? s.at : undefined }));
+    let gone = false;
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
         const local = getData();
@@ -202,12 +204,18 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
             ...(sha ? { sha } : {}),
           });
           if (put.status === 409 || put.status === 422) continue; // хтось встиг записати: беремо свіже й зливаємо
+          if (put.status === 404 && (await AsyncStorage.getItem('pidkhid:auth:v1').catch(() => null))) {
+            // Репозиторію вже нема, а записи їдуть через акаунт: стару синхронізацію вимикаємо
+            gone = true;
+            break;
+          }
           if (!put.ok) throw new GhError(put.status, 'put');
         }
         await saveCfg({ ...c, syncedAt: result.updatedAt ?? Date.now() });
         setStatus({ state: 'ok', at: Date.now() });
         break;
       }
+      if (gone) offRef.current();
     } catch (e) {
       setStatus({ state: 'error', message: explain(e) });
     } finally {
@@ -269,6 +277,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     void saveCfg(null);
     setStatus({ state: 'off' });
   }, [saveCfg]);
+
+  offRef.current = disconnect;
 
   const value = useMemo<Api>(
     () => ({ connected: !!cfg, repo: cfg?.repo ?? '', status, connect, disconnect, syncNow: run }),

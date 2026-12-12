@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Client, Profile, useAccount } from '../../cloud/account';
 import { DEMO_COACH, demoAthletes, demoClients, demoCoachMode, demoCoachProfile } from '../../cloud/demoCoach';
 import { tr } from '../../i18n';
+import { kv } from '../../kv';
 import type { Data } from '../../store';
 import { digest, Entry, fromAthlete, fromClient, Item } from './digest';
 
@@ -19,6 +20,8 @@ export type CoachData = {
   error: string | null;
   loading: boolean;
   reload: () => Promise<void>;
+  /** Тренер відкрив клієнта: його відповіді вважаємо прочитаними */
+  markSeen: (id: string) => void;
   addClient: (name: string, avatar?: string | null) => Promise<{ error: string | null; id?: string }>;
   updateClient: (id: string, patch: ClientPatch) => Promise<string | null>;
   deleteClient: (id: string) => Promise<string | null>;
@@ -26,6 +29,9 @@ export type CoachData = {
   becomeCoach: () => Promise<string | null>;
   setAvatar: (img: string | null) => Promise<string | null>;
 };
+
+const SEEN_KEY = 'virtus-coach-seen';
+const readSeen = (): Record<string, number> => { try { return JSON.parse(kv.get(SEEN_KEY) || '{}') || {}; } catch { return {}; } };
 
 export function useCoachData(): CoachData {
   const acc = useAccount();
@@ -37,6 +43,9 @@ export function useCoachData(): CoachData {
   const [loading, setLoading] = useState(false);
   const [demoProfile, setDemoProfile] = useState<Profile>(demoCoachProfile);
   const seq = useRef(0);
+  // коли клієнт востаннє писав у коментарях
+  const [lastReply, setLastReply] = useState<Record<string, { at: number; n: number }[]>>({});
+  const [seen, setSeen] = useState<Record<string, number>>(readSeen);
 
   const signedIn = DEMO_COACH ? mode !== 'promo' : !!acc.user;
   const isCoach = DEMO_COACH ? mode !== 'promo' : !!acc.user && !!acc.profile?.is_coach;
@@ -50,19 +59,41 @@ export function useCoachData(): CoachData {
       if (n !== seq.current) return;
       setList([...ath.map(fromAthlete), ...cl.map(fromClient)]);
       setError(null);
+      // відповіді клієнтів із застосунком: той самий запит, що й у стрічці коментарів
+      const since = Date.now() - 30 * 86400000;
+      const got = await Promise.all(ath.map(async (a) => {
+        try {
+          const rows = await acc.listComments(a.profile.id);
+          return [a.profile.id, rows.filter((c) => c.author_id === a.profile.id).map((c) => ({ at: Date.parse(c.created_at) || 0, n: 1 })).filter((x) => x.at > since)] as const;
+        } catch { return [a.profile.id, []] as const; }
+      }));
+      if (n !== seq.current) return;
+      setLastReply(Object.fromEntries(got));
     } catch {
       if (n !== seq.current) return;
       setError(tr("Не вдалося завантажити клієнтів. Перевір інтернет."));
     } finally {
       if (n === seq.current) setLoading(false);
     }
-  }, [acc.listAthletes, acc.listClients]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [acc.listAthletes, acc.listClients, acc.listComments]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!DEMO_COACH && isCoach) void reload();
   }, [isCoach, reload]);
 
-  const entries = useMemo(() => (list ? list.map((it) => ({ it, g: digest(it.data) })) : null), [list]);
+  const entries = useMemo(() => (list ? list.map((it) => {
+    const mark = seen[it.id] ?? 0;
+    const unread = DEMO_COACH ? (it.kind === 'app' && list.findIndex((x) => x.kind === 'app') === list.indexOf(it) && !mark ? 2 : 0) : (lastReply[it.id] ?? []).filter((x) => x.at > mark).length;
+    return { it, g: digest(it.data), unread };
+  }) : null), [list, lastReply, seen]);
+
+  const markSeen = useCallback((id: string) => {
+    setSeen((cur) => {
+      const next = { ...cur, [id]: Date.now() };
+      kv.set(SEEN_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
 
   const api = useMemo(() => {
     if (!DEMO_COACH) {
@@ -106,6 +137,7 @@ export function useCoachData(): CoachData {
     error,
     loading,
     reload,
+    markSeen,
     ...api,
   };
 }

@@ -2317,4 +2317,6 @@ export const en: Record<string, string> = {
   "Показати всі: {0}": "Show all: {0}",
   "Млинці в залі": "Plates at your gym",
   "Підказка рахує лише з тих, що позначені": "The plate hint uses only the ticked ones",
+  "відповів: {0}": "replied: {0}",
+  "Нові відповіді: {0}": "New replies: {0}",
 };
